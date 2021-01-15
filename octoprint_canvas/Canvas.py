@@ -35,11 +35,13 @@ class Canvas():
         self._plugin_version = plugin._plugin_version
 
         self.aws_connection = False
-        self.hub_registered = False
+        self.hub_registered = False  # todo: replace with self.device_registered
 
         self.hub_yaml = {}
         self.isHubS = False
         self.registerThread = None
+
+        self.device_registered = False
 
     ##############
     # PRIVATE
@@ -72,61 +74,76 @@ class Canvas():
 
     def _startRegisterThread(self):
         if self.registerThread is None:
-            self.registerThread = threading.Thread(target=self._registerHub)
+            self.registerThread = threading.Thread(target=self._registerDevice)
             self.registerThread.daemon = True
             self.registerThread.start()
 
-    def _registerHub(self):
-        while not self.hub_registered:
-            self._logger.info("REGISTERING HUB (V2)")
+    def _registerDevice(self):
+        self._logger.info("Registering Device")
+        while not self.device_registered:
+            self._logger.info("Device not previously registered")
+            self._logger.info("Registering Device (HUB V3)")
             if not "serial-number" in self.hub_yaml["canvas-hub"]:
+                self._logger.info("No serial-number found in hub yaml")
                 name = yaml.load(self._settings.config_yaml)["server"]["secretKey"]
-                payload = {"name": name}
+                payload = {
+                    "name": name,
+                    "type": "canvas-hub",
+                    "model": "diy"   # todo: update based on hubType
+                }
             else:
+                self._logger.info("Found hub serial-number")
                 name = self.hub_yaml["canvas-hub"]["serial-number"]
                 serialNumber = self.hub_yaml["canvas-hub"]["serial-number"]
                 payload = {
                     "hostname": serialNumber + "-canvas-hub.local/",
                     "name": name,
-                    "serialNumber": serialNumber
+                    "serialNumber": serialNumber,
+                    "type": "canvas-hub",
+                    "model": "mosaic"  # todo: update based on hubType
                 }
-
+            self._logger.info("update hostname")
             hostname = self._getHostname()
             if hostname:
                 payload["hostname"] = hostname
             if self.isHubS:
-                payload["isHubS"] = True
-
-            url = "https://" + BASE_URL_API + "hubs"
+                payload["model"] = "mosaic-s"
+            self._logger.info("Generate url")
+            url = "https://" + BASE_URL_API + "devices"
             try:
+                self._logger.info("Try making request to devices api")
                 response = requests.put(url, json=payload)
                 response_body = response.json()
                 if response.status_code >= 400:
+                    self._logger.info("error")
                     self._logger.info(response_body)
                     time.sleep(30)
                 else:
-                    self._saveRegistrationResponse(response_body)
-                    self.hub_registered = True
+                    self._logger.info("response below 400")
+                    self._saveDeviceRegistrationResponse(response_body)
+                    self.device_registered = True
             except requests.exceptions.RequestException as e:
                 self._logger.info(e)
                 time.sleep(30)
         return
 
-    def _saveRegistrationResponse(self, response):
-        if "token" in response:
+    def _saveDeviceRegistrationResponse(self, response):
+        self._logger.info("Saving device registration response")
+        if "refreshToken" in response:
+            self._logger.info("found refresh token ... saving")
             self.hub_yaml["canvas-hub"].update(response["hub"], token=response["token"])
         else:
+            self._logger.info("no refresh token from response")
             self.hub_yaml["canvas-hub"].update(response["hub"])
+        self._logger.info("Saving cert and privKey")
         self._updateYAMLInfo()
-
-        # determine paths
         path = os.path.expanduser('~') + "/.mosaicdata/"
         cert_path = path + "certificate.pem.crt"
         private_path = path + "private.pem.key"
 
         # write files
-        self._writeFile(cert_path, response["certificatePem"])
-        self._writeFile(private_path, response["privateKey"])
+        self._writeFile(cert_path, response["certificate"]["pem"])
+        self._writeFile(private_path, response["certificate"]["privateKey"])
 
     def _verifyUserInYAML(self, data):
         registeredUsers = self.hub_yaml["canvas-users"]
@@ -356,29 +373,17 @@ class Canvas():
             self._logger.info("ROOT-CA ALREADY THERE")
 
     def checkForRegistrationAndVersion(self):
-        if "token" in self.hub_yaml["canvas-hub"]:
-            self._logger.info("HUB already registered")
-            self.hub_registered = True
-            if not "version" in self.hub_yaml["canvas-hub"]:
-                self._logger.info("HUB version is 1 --- NOW UPGRADING TO V2")
-                self._upgradeToV2()
-            else:
-                self._logger.info("HUB version is 2 --- NO UPGRADE NEEDED")
-                new_hostname = self._getHostname()
-                if not "hostname" in self.hub_yaml["canvas-hub"] and new_hostname:
-                    self._updateHostname(new_hostname)
-                elif "hostname" in self.hub_yaml["canvas-hub"] and self.hub_yaml["canvas-hub"]["hostname"] != new_hostname:
-                    if self.hub_yaml["canvas-hub"]["hostname"] == "" and new_hostname == None:
-                        pass
-                    else:
-                        self._updateHostname(new_hostname)
-                self.getRegisteredUsers()
-                if self.hub_yaml["canvas-users"]:
-                    self._makeShadowDeviceClient()
-                else:
-                    self._logger.info("There are no linked Canvas accounts yet. Connection not established.")
-        if not self.hub_registered:
-            self._logger.info("HUB not registered yet. Registering...")
+        if not "version" in self.hub_yaml["canvas-hub"]:
+            self._logger.info("HUB version is 1 --- NOW UPGRADING TO V3")
+        if "version" in self.hub_yaml["canvas-hub"] == 2:
+            self._logger.info("HUB version is 2 --- NOW UPGRADING TO V3")
+        if "version" in self.hub_yaml["canvas-hub"] == 3:
+            self._logger.info("HUB version is 3 --- NO UPGRADE NEEDED")
+            self.device_registered = True
+            #todo: update hostname
+            #todo: get registered user
+        if not self.device_registered:
+            self._logger.info("HUB not registered as device yet. Registering...")
             self._startRegisterThread()
 
     def updatePluginVersions(self):
