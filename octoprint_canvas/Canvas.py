@@ -23,7 +23,7 @@ env_path = os.path.abspath(".") + "/.env"
 if os.path.abspath(".") is "/":
     env_path = "/home/pi/.env"
 load_dotenv(env_path)
-BASE_URL_API = os.getenv("DEV_BASE_URL_API", "api.canvas3d.io/")
+BASE_URL_API = os.getenv("DEV_BASE_URL_API", "api-dev.canvas3d.co/")
 
 
 class Canvas():
@@ -129,14 +129,15 @@ class Canvas():
 
     def _saveDeviceRegistrationResponse(self, response):
         self._logger.info("Saving device registration response")
+        self._logger.info(response)
         if "refreshToken" in response:
             self._logger.info("found refresh token ... saving")
-            self.hub_yaml["canvas-hub"].update(response["hub"], token=response["token"])
+            self.hub_yaml["canvas-hub"].update(response, refreshToken=response["refreshToken"])
         else:
             self._logger.info("no refresh token from response")
             self.hub_yaml["canvas-hub"].update(response["hub"])
         self._logger.info("Saving cert and privKey")
-        self._updateYAMLInfo()
+
         path = os.path.expanduser('~') + "/.mosaicdata/"
         cert_path = path + "certificate.pem.crt"
         private_path = path + "private.pem.key"
@@ -144,6 +145,10 @@ class Canvas():
         # write files
         self._writeFile(cert_path, response["certificate"]["pem"])
         self._writeFile(private_path, response["certificate"]["privateKey"])
+        self.device_registered = True
+        self.hub_yaml["canvas-hub"].update(version=3)
+        self._updateYAMLInfo()
+        # todo: remove old token value
 
     def _verifyUserInYAML(self, data):
         registeredUsers = self.hub_yaml["canvas-users"]
@@ -375,9 +380,9 @@ class Canvas():
     def checkForRegistrationAndVersion(self):
         if not "version" in self.hub_yaml["canvas-hub"]:
             self._logger.info("HUB version is 1 --- NOW UPGRADING TO V3")
-        if "version" in self.hub_yaml["canvas-hub"] == 2:
+        if "version" in self.hub_yaml["canvas-hub"] and self.hub_yaml["canvas-hub"]["version"] == 2:
             self._logger.info("HUB version is 2 --- NOW UPGRADING TO V3")
-        if "version" in self.hub_yaml["canvas-hub"] == 3:
+        if "version" in self.hub_yaml["canvas-hub"] and self.hub_yaml["canvas-hub"]["version"] == 3:
             self._logger.info("HUB version is 3 --- NO UPGRADE NEEDED")
             self.device_registered = True
             #todo: update hostname
@@ -443,7 +448,7 @@ class Canvas():
 
     # 3. USER FUNCTIONS
     def addUser(self, loginInfo):
-        if self.hub_registered:
+        if self.device_registered:
             loginData = loginInfo["data"]
             payload = {"password": loginData["password"]}
             if "username" in loginData:
