@@ -148,7 +148,37 @@ class Canvas():
         self.device_registered = True
         self.hub_yaml["canvas-hub"].update(version=3)
         self._updateYAMLInfo()
-        # todo: remove old token value
+        self._getDevice()
+
+
+        # todo: send user and activation code to titanium via link (activation code)
+        # todo: get activation code using access code
+        # todo: connect device using mqtt to broker (broker_url, args)
+        # todo:
+
+    def _getDevice(self):
+        device = self.hub_yaml["canvas-hub"]["device"]
+        if "id" in device:
+            url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"]
+            headers = {
+                "content-type": "application/json",
+                "Authorization": "Bearer " + self.hub_yaml["canvas-hub"]["accessToken"]
+            }
+            try:
+                self._logger.info("Try making get device by id request")
+                response = requests.get(url, headers=headers)
+                if response.status_code >= 400:
+                    self._logger.info("error")
+                    time.sleep(30)
+                else:
+                    self._logger.info("response below 400")
+                    self._logger.info("response" + response)
+                    self._connectMQTTClient()
+                    # self._saveDeviceResponse(self, response)
+            except requests.exceptions.RequestException as e:
+                self._logger.info(e)
+                time.sleep(30)
+
 
     def _verifyUserInYAML(self, data):
         registeredUsers = self.hub_yaml["canvas-users"]
@@ -160,8 +190,8 @@ class Canvas():
             raise Exception(constants.USER_ALREADY_LINKED)
 
     def _registerUserToHub(self, data):
-        hub_id = self.hub_yaml["canvas-hub"]["id"]
-        url = "https://" + BASE_URL_API + "hubs/" + hub_id + "/register"
+        hub_id = self.hub_yaml["canvas-hub"]["id"]  # todo: remove canvas-hub['id'] and use device['id']
+        url = "https://" + BASE_URL_API + "hubs/" + hub_id + "/register"  # todo: use new linking deviced api endpoint
         headers = self._getAuthorizationHeader()
         payload = {"userToken": data["token"]}
         try:
@@ -380,13 +410,17 @@ class Canvas():
     def checkForRegistrationAndVersion(self):
         if not "version" in self.hub_yaml["canvas-hub"]:
             self._logger.info("HUB version is 1 --- NOW UPGRADING TO V3")
+            # todo: remove old config data
+            # todo: unlink old accounts
         if "version" in self.hub_yaml["canvas-hub"] and self.hub_yaml["canvas-hub"]["version"] == 2:
             self._logger.info("HUB version is 2 --- NOW UPGRADING TO V3")
+            # todo: remove old config data
+            # todo: unlink old accounts
         if "version" in self.hub_yaml["canvas-hub"] and self.hub_yaml["canvas-hub"]["version"] == 3:
             self._logger.info("HUB version is 3 --- NO UPGRADE NEEDED")
             self.device_registered = True
-            #todo: update hostname
-            #todo: get registered user
+            # todo: update hostname
+            # todo: get registered user
         if not self.device_registered:
             self._logger.info("HUB not registered as device yet. Registering...")
             self._startRegisterThread()
