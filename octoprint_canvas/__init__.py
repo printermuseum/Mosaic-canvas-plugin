@@ -7,11 +7,13 @@ import octoprint.plugin
 import flask
 from . import Canvas
 from . import constants
+from . import MQTT
 
 
 class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                    octoprint.plugin.AssetPlugin,
                    octoprint.plugin.StartupPlugin,
+                   octoprint.plugin.ShutdownPlugin,
                    octoprint.plugin.SimpleApiPlugin,
                    octoprint.plugin.EventHandlerPlugin,
                    octoprint.plugin.SettingsPlugin
@@ -28,6 +30,13 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.canvas.checkIfRootCertExists()
         self.canvas.updatePluginVersions()
         self.canvas.checkForRegistrationAndVersion()
+        self.mqtt = MQTT.MQTT(self)
+        self.mqtt.hub_yaml = self.canvas.hub_yaml
+        self.mqtt.mqtt_connect()
+
+    #SHUTDOWNPLUGIN
+    def on_shutdown(self):
+        self.mqtt_disconnect(force=True)
 
     # TEMPLATEPLUGIN
     def get_template_configs(self):

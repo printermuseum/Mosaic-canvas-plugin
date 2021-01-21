@@ -27,7 +27,27 @@ DEFAULT_YAML = (
             'data-version': '0.0.1'
         },
         'canvas-hub': {},
-        'canvas-users': {}
+        'canvas-users': {},
+        'mqtt': {
+            'broker': {
+                'url': 'https://a6xr6l0abc72a-ats.iot.us-east-1.amazonaws.com/mqtt',
+                'port': 8883,
+                'username': '',
+                'password': '',
+                'keepalive': 60,
+                'tls': {},
+                'tls_insecure': False,
+                'protocol': 'MQTTv31',
+                'retain': False,
+                'clean_session': True,
+            }
+        },
+        'publish': {
+            'topicPrefix': 'canvas-development',
+            'baseTopic': 'simcoe',
+            'lwTopic': 'mqtt',
+            'lwActive': True
+        }
     }
 )
 
