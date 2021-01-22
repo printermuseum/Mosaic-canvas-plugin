@@ -8,6 +8,7 @@ import os
 import ssl
 from . import constants
 import paho.mqtt.client as mqtt
+from paho.mqtt.client import topic_matches_sub
 
 try:
     from ruamel.yaml import YAML
@@ -16,7 +17,8 @@ except ImportError:
 yaml = YAML(typ="safe")
 yaml.default_flow_style = False
 
-class MQTT():
+
+class MQTT:
     def __init__(self, plugin):
         self._mqtt = None
         self._logger = plugin._logger
@@ -26,18 +28,12 @@ class MQTT():
         self._mqtt_publish_queue = deque()
         self._mqtt_subscribe_queue = deque()
         self.lastTemp = {}
-        self.LWT_CONNECTED = "connected"
-        self.LWT_DISCONNECTED = "disconnected"
         self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
         self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
         self.retain = self.hub_yaml["mqtt"]["broker"]["retain"]
         self.clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
         self.client_id = self.hub_yaml["canvas-hub"]["clientId"]  # todo: catch missing client ID?
-        self.device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
-        self.topic_prefix = self.hub_yaml["mqtt"]["publish"]["topicPrefix"]
-        self.origin_name = self.hub_yaml["mqtt"]["publish"]["originName"]
-        self.device_topic_prefix = self.topic_prefix + '/devices/' + self.device_id
-        self.health_topic = self.device_topic_prefix + '/' + self.origin_name + '/broadcast/health'
+        self.health_topic = self.hub_yaml["mqtt"]["topics"]["healthTopic"]
 
     def _loadYAMLFile(self, yaml_file_path):
         yaml_file = open(yaml_file_path, "r")
@@ -63,13 +59,15 @@ class MQTT():
             try:
                 self._mqtt = mqtt.Client(client_id=self.client_id, clean_session=self.clean_session)
                 self._mqtt.tls_set_context(context=self._ssl_alpn())
-                self._mqtt.will_set(self.health_topic, self.LWT_DISCONNECTED, qos=0, retain=self.retain)
+                self._mqtt.will_set(self.health_topic, self._get_alive_message(False), qos=0, retain=self.retain)
+                self._mqtt.on_connect = self._on_mqtt_connect
+                self._mqtt.on_disconnect = self._on_mqtt_disconnect
+                self._mqtt.on_message = self._on_mqtt_message
                 self._logger.info("start MQTT connection")
-                self._mqtt.connect(self.broker_endpoint, port=self.broker_port)
+                self._mqtt.connect_async(self.broker_endpoint, port=self.broker_port)
                 self._logger.info("MQTT connection success")
-                self._mqtt.loop_start()
-                time.sleep(10)
-                self.mqtt_disconnect()
+                if self._mqtt.loop_start() == mqtt.MQTT_ERR_INVAL:
+                    self._logger.error("Could not start MQTT connection, loop_start returned MQTT_ERR_INVAL")
             except Exception as e:
                 self._logger.error("exception main()")
                 self._logger.error("e obj:{}".format(vars(e)))
@@ -84,7 +82,7 @@ class MQTT():
             if lwt is None:
                 lwt = self._get_topic("lw")
             if lwt:
-                self._mqtt.publish(lwt, self.LWT_DISCONNECTED, qos=1, retain=self.retain)
+                self._mqtt.publish(lwt, self._get_alive_message(False), qos=0, retain=self.retain)
 
         self._mqtt.loop_stop()
 
@@ -173,26 +171,28 @@ class MQTT():
             return
 
         self._logger.info("Connected to mqtt broker")
-        lw_active = self._settings.get_boolean(["publish", "lwActive"])
-        lw_topic = self._get_topic("lw")
-        _retain = self._settings.get_boolean(["broker", "retain"])
-        if lw_active and lw_topic:
-            self._mqtt.publish(lw_topic, self.LWT_CONNECTED, qos=1, retain=_retain)
+        lw_topic = self.health_topic
+        if lw_topic:
+            self._logger.info("publishing alive to last will topic")
+            self._mqtt.publish(lw_topic, self._get_alive_message(True), qos=0, retain=self.retain)
 
         if self._mqtt_publish_queue:
             try:
                 while True:
                     topic, payload, qos = self._mqtt_publish_queue.popleft()
-                    self._mqtt.publish(topic, payload=payload, retain=_retain, qos=qos)
+                    self._mqtt.publish(topic, payload=payload, retain=self.retain, qos=qos)
             except IndexError:
                 # that's ok, queue is just empty
                 pass
 
-        subbed_topics = list(map(lambda t: (t, 0), {topic for topic, _, _, _ in self._mqtt_subscriptions}))
+        # subscribe to topics
+        subbed_topics = self.hub_yaml["mqtt"]["topics"]
+        subbed_topics.pop('healthTopic', None)
+        subbed_topics = list(subbed_topics.values())
         if subbed_topics:
-            self._mqtt.subscribe(subbed_topics)
-            self._logger.debug("Subscribed to topics")
-
+            for topic in subbed_topics:
+                self._mqtt.subscribe(topic)
+                self._logger.info("Subscribed to topic: " + topic)
         self._mqtt_connected = True
 
     def _on_mqtt_disconnect(self, client, userdata, rc):
@@ -210,7 +210,6 @@ class MQTT():
         if not client == self._mqtt:
             return
 
-        from paho.mqtt.client import topic_matches_sub
         for subscription in self._mqtt_subscriptions:
             topic, callback, args, kwargs = subscription
             if topic_matches_sub(topic, msg.topic):
@@ -253,3 +252,15 @@ class MQTT():
         except Exception as e:
             print("exception ssl_alpn()")
             raise e
+
+    def _get_alive_message(self, alive):
+        return json.dumps({
+            "header": {
+                "originID":  self.hub_yaml["mqtt"]["publish"]["originName"]
+            },
+            "payload": {
+                "body": {
+                    'alive': alive
+                }
+            }
+        })

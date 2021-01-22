@@ -37,7 +37,7 @@ class Canvas():
         self.aws_connection = False
         self.hub_registered = False  # todo: replace with self.device_registered
 
-        self.hub_yaml = {}
+        self.hub_yaml = plugin.loadHubData()
         self.isHubS = False
         self.registerThread = None
 
@@ -89,7 +89,7 @@ class Canvas():
                 payload = {
                     "name": name,
                     "type": "canvas-hub",
-                    "model": "diy"   # todo: update based on hubType
+                    "model": "diy"
                 }
             else:
                 self._logger.info("Found hub serial-number")
@@ -100,14 +100,14 @@ class Canvas():
                     "name": name,
                     "serialNumber": serialNumber,
                     "type": "canvas-hub",
-                    "model": "mosaic"  # todo: update based on hubType
+                    "model": "mosaic"  # todo: test hub registration
                 }
             self._logger.info("update hostname")
             hostname = self._getHostname()
             if hostname:
                 payload["hostname"] = hostname
             if self.isHubS:
-                payload["model"] = "mosaic-s"
+                payload["model"] = "mosaic-s"  # todo: test hub s registration
             self._logger.info("Generate url")
             url = "https://" + BASE_URL_API + "devices"
             try:
@@ -136,30 +136,42 @@ class Canvas():
                                                accessToken=response["accessToken"],
                                                clientId=response["clientId"],
                                                device=response["device"])
+
+            # create certs
+            path = os.path.expanduser('~') + "/.mosaicdata/"
+            cert_path = path + "certificate.pem.crt"
+            private_path = path + "private.pem.key"
+            public_path = path + "public.pem.key"
+            self._writeFile(cert_path, response["certificate"]["pem"])
+            self._writeFile(private_path, response["certificate"]["privateKey"])
+            self._writeFile(public_path, response["certificate"]["publicKey"])
+
+            # construct topics
+            device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
+            topic_prefix = self.hub_yaml["mqtt"]["publish"]["topicPrefix"]
+            origin_name = self.hub_yaml["mqtt"]["publish"]["originName"]
+            all_devices = topic_prefix + '/devices'
+            all_canvas_hubs = topic_prefix + '/devices/canvas-hub'
+            device_topic_prefix = topic_prefix + '/devices/' + device_id
+            device_request_topic_prefix = device_topic_prefix + '/' + origin_name + '/request/#'
+            health_topic = device_topic_prefix + '/' + origin_name + '/broadcast/health'
+            self.hub_yaml["mqtt"]["topics"].update(allDevices=all_devices,
+                                                   allCanvasHubs=all_canvas_hubs,
+                                                   deviceTopicPrefix=device_topic_prefix,
+                                                   deviceRequestTopicPrefix=device_request_topic_prefix,
+                                                   healthTopic=health_topic)
+
+            self.device_registered = True
+            self.hub_yaml["canvas-hub"].update(version=3)
+            self._updateYAMLInfo()
+            # self._getDevice()
+
+            # todo: send user and activation code to titanium via link (activation code)
+            # todo: get activation code using access code
+            # todo: connect device using mqtt to broker (broker_url, args)
+            # todo:
         else:
             self._logger.info("no refresh token from response")
-            self.hub_yaml["canvas-hub"].update(response["hub"])
-        self._logger.info("Saving cert and privKey")
-
-        path = os.path.expanduser('~') + "/.mosaicdata/"
-        cert_path = path + "certificate.pem.crt"
-        private_path = path + "private.pem.key"
-        public_path = path + "public.pem.key"
-
-        # write files
-        self._writeFile(cert_path, response["certificate"]["pem"])
-        self._writeFile(private_path, response["certificate"]["privateKey"])
-        self._writeFile(public_path, response["certificate"]["publicKey"])
-        self.device_registered = True
-        self.hub_yaml["canvas-hub"].update(version=3)
-        self._updateYAMLInfo()
-        # self._getDevice()
-
-
-        # todo: send user and activation code to titanium via link (activation code)
-        # todo: get activation code using access code
-        # todo: connect device using mqtt to broker (broker_url, args)
-        # todo:
 
     def _getDevice(self):
         device = self.hub_yaml["canvas-hub"]["device"]
@@ -183,7 +195,6 @@ class Canvas():
             except requests.exceptions.RequestException as e:
                 self._logger.info(e)
                 time.sleep(30)
-
 
     def _verifyUserInYAML(self, data):
         registeredUsers = self.hub_yaml["canvas-users"]

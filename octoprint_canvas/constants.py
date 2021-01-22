@@ -27,7 +27,7 @@ DEFAULT_YAML = (
             'data-version': '0.0.1'
         },
         'canvas-hub': {},
-        'canvas-users': {},
+        'canvas-user': {},
         'mqtt': {
             'broker': {
                 'endpoint': 'a6xr6l0abc72a-ats.iot.us-east-1.amazonaws.com',
@@ -39,9 +39,9 @@ DEFAULT_YAML = (
             'publish': {
                 'topicPrefix': 'canvas-development',
                 'originName': 'simcoe',
-            }
+            },
+            'topics': {}
         },
-
     }
 )
 

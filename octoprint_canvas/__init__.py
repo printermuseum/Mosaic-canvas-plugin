@@ -31,7 +31,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self._logger.info("%s Plugin STARTED" % self._plugin_info)
         self.canvas = Canvas.Canvas(self)
         self.canvas.checkForRuamelVersion()
-        self.canvas.hub_yaml = self._loadHubData()
+        self.canvas.hub_yaml = self.loadHubData()
         self.canvas.isHubS = self.canvas.determineHubVersion()
         self.canvas.checkFor0cf0()
         self.canvas.checkIfRootCertExists()
@@ -39,7 +39,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.canvas.checkForRegistrationAndVersion()
 
         self.mqtt = MQTT.MQTT(self)
-        self.mqtt.hub_yaml = self._loadHubData()
         self.mqtt.mqtt_connect()
 
     #SHUTDOWNPLUGIN
@@ -153,7 +152,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         except Exception as e:
             self._logger.info(e)
 
-    def _loadHubData(self):
+    def loadHubData(self):
         self._logger.info("Loading HUB data")
         hub_dir_path = os.path.expanduser('~') + "/.mosaicdata"
         hub_file_path = hub_dir_path + "/canvas-hub-data.yml"
