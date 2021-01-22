@@ -364,41 +364,6 @@ class Canvas():
             del self.hub_yaml["canvas-hub"]["token"]
             self._updateYAMLInfo()
 
-    def loadHubData(self):
-        self._logger.info("Loading HUB data")
-        hub_dir_path = os.path.expanduser('~') + "/.mosaicdata"
-        hub_file_path = hub_dir_path + "/canvas-hub-data.yml"
-
-        # if /.mosaicdata doesn't exist yet, make the directory
-        if not os.path.exists(hub_dir_path):
-            os.mkdir(hub_dir_path)
-
-        # if the YML file doesn't exist, make the file
-        if not os.path.isfile(hub_file_path):
-            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
-
-        # access yaml file with all the info
-        hub_yaml = self._loadYAMLFile(hub_file_path)
-
-        # if the yaml file is somehow empty
-        if not hub_yaml:
-            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
-            hub_yaml = self._loadYAMLFile(hub_file_path)
-
-        # for compatibility with older hub zero, if the yaml file doesn't have a "canvas-users" key
-        if not "canvas-users" in hub_yaml and all(key in hub_yaml for key in ("canvas-hub", "versions")):
-            hub_yaml["canvas-users"] = {}
-            self._writeYAMLFile(hub_file_path, hub_yaml)
-            hub_yaml = self._loadYAMLFile(hub_file_path)
-
-        # if, for some reason, yaml file is still missing a property
-        if not all(key in hub_yaml for key in ("canvas-users", "canvas-hub", "versions")):
-            self._logger.info("Resetting YAML file to default")
-            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
-            hub_yaml = self._loadYAMLFile(hub_file_path)
-
-        return hub_yaml
-
     def checkIfRootCertExists(self):
         root_ca_path = os.path.expanduser('~') + "/.mosaicdata/root-ca.crt"
         if not os.path.isfile(root_ca_path):
