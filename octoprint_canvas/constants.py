@@ -22,7 +22,7 @@ DEFAULT_YAML = (
         'versions': {
             'turquoise': '1.0.0',
             'global': '0.1.0',
-            'canvas-plugin': '0.1.0',
+            'canvas-plugin': '3.0.0',
             'palette-plugin': '0.2.0',
             'data-version': '0.0.1'
         },
@@ -30,16 +30,14 @@ DEFAULT_YAML = (
         'canvas-users': {},
         'mqtt': {
             'broker': {
-                'url': 'https://a6xr6l0abc72a-ats.iot.us-east-1.amazonaws.com/mqtt',
-                'port': 8883,
-                'username': '',
-                'password': '',
+                'url': 'https://a6xr6l0abc72a-ats.iot.us-east-1.amazonaws.com',
+                'port': 443,
                 'keepalive': 60,
                 'tls': {},
-                'tls_insecure': False,
-                'protocol': 'MQTTv31',
+                'tlsInsecure': False,
+                'protocol': 'MQTTv311',
                 'retain': False,
-                'clean_session': True,
+                'cleanSession': False,
             }
         },
         'publish': {

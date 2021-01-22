@@ -3,6 +3,7 @@ import time
 import json
 import six
 import os
+import ssl
 from . import constants
 
 try:
@@ -27,6 +28,8 @@ class MQTT():
         self.LWT_CONNECTED = "connected"
         self.LWT_DISCONNECTED = "disconnected"
         self.ORIGIN_NAME = "simcoe"
+        self.PROTOCOL = "x-amzn-mqtt-ca"
+
 
 
     def _loadYAMLFile(self, yaml_file_path):
@@ -69,8 +72,8 @@ class MQTT():
         broker_username = self.hub_yaml["mqtt"]["broker"]["username"]
         broker_password = self.hub_yaml["mqtt"]["broker"]["password"]
         broker_keepalive = self.hub_yaml["mqtt"]["broker"]["keepalive"]
-        broker_tls = self.hub_yaml["mqtt"]["broker"]["tls"]
-        broker_tls_insecure =  self.hub_yaml["mqtt"]["broker"]["tls_insecure"]
+        # broker_tls = self.hub_yaml["mqtt"]["broker"]["tls"]
+        broker_tls_insecure = self.hub_yaml["mqtt"]["broker"]["tls_insecure"]
         broker_protocol = self.hub_yaml["mqtt"]["broker"]["protocol"]
         client_id = self.hub_yaml["canvas-hub"]["clientId"]
         clean_session = self.hub_yaml["mqtt"]["broker"]["clean_session"]
@@ -96,16 +99,16 @@ class MQTT():
         if broker_username is not None:
             self._mqtt.username_pw_set(broker_username, password=broker_password)
 
-        tls_active = False
-        if broker_tls:
-            tls_args = dict((key, value) for key, value in broker_tls.items() if value)
-            ca_certs = tls_args.pop("ca_certs", None)
-            if ca_certs:  # cacerts must not be None for tls_set to work
-                self._mqtt.tls_set(ca_certs, **tls_args)
-                tls_active = True
+        # tls_active = False
+        # if broker_tls:
+        #     tls_args = dict((key, value) for key, value in broker_tls.items() if value)
+        #     ca_certs = tls_args.pop("ca_certs", None)
+        #     if ca_certs:  # cacerts must not be None for tls_set to work
+        #         self._mqtt.tls_set(ca_certs, **tls_args)
+        #         tls_active = True
 
-        if broker_tls_insecure and tls_active:
-            self._mqtt.tls_insecure_set(broker_tls_insecure)
+        # if broker_tls_insecure and tls_active:
+        #     self._mqtt.tls_insecure_set(broker_tls_insecure)
 
         _retain = self.hub_yaml["mqtt"]["broker"]["retain"]
         # if lw_active and lw_topic:
@@ -116,6 +119,13 @@ class MQTT():
         healthTopic = deviceTopicPrefix + '/' + self.ORIGIN_NAME + '/broadcast/health'
 
         self._mqtt.will_set(healthTopic, self.LWT_DISCONNECTED, qos=0, retain=_retain)
+
+        root_ca_path = os.path.expanduser('~') + "/.mosaicdata/root-ca.crt"
+        cert_path = os.path.expanduser('~') + "/.mosaicdata/certificate.pem.crt"
+        private_path = os.path.expanduser('~') + "/.mosaicdata/private.pem.key"
+
+        self._mqtt.tls_set(ca_certs=root_ca_path, certfile=cert_path, keyfile=private_path,
+                           cert_reqs=ssl.CERT_REQUIRED, tls_version=ssl.PROTOCOL_TLS, ciphers=None)
 
         self._mqtt.on_connect = self._on_mqtt_connect
         self._mqtt.on_disconnect = self._on_mqtt_disconnect

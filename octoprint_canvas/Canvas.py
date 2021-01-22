@@ -132,7 +132,10 @@ class Canvas():
         self._logger.info(response)
         if "refreshToken" in response:
             self._logger.info("found refresh token ... saving")
-            self.hub_yaml["canvas-hub"].update(response, refreshToken=response["refreshToken"])
+            self.hub_yaml["canvas-hub"].update(refreshToken=response["refreshToken"],
+                                               accessToken=response["accessToken"],
+                                               clientId=response["clientId"],
+                                               device=response["device"])
         else:
             self._logger.info("no refresh token from response")
             self.hub_yaml["canvas-hub"].update(response["hub"])
@@ -141,14 +144,16 @@ class Canvas():
         path = os.path.expanduser('~') + "/.mosaicdata/"
         cert_path = path + "certificate.pem.crt"
         private_path = path + "private.pem.key"
+        public_path = path + "public.pem.key"
 
         # write files
         self._writeFile(cert_path, response["certificate"]["pem"])
         self._writeFile(private_path, response["certificate"]["privateKey"])
+        self._writeFile(public_path, response["certificate"]["publicKey"])
         self.device_registered = True
         self.hub_yaml["canvas-hub"].update(version=3)
         self._updateYAMLInfo()
-        self._getDevice()
+        # self._getDevice()
 
 
         # todo: send user and activation code to titanium via link (activation code)
@@ -408,19 +413,22 @@ class Canvas():
             self._logger.info("ROOT-CA ALREADY THERE")
 
     def checkForRegistrationAndVersion(self):
-        if not "version" in self.hub_yaml["canvas-hub"]:
-            self._logger.info("HUB version is 1 --- NOW UPGRADING TO V3")
-            # todo: remove old config data
-            # todo: unlink old accounts
-        if "version" in self.hub_yaml["canvas-hub"] and self.hub_yaml["canvas-hub"]["version"] == 2:
-            self._logger.info("HUB version is 2 --- NOW UPGRADING TO V3")
-            # todo: remove old config data
-            # todo: unlink old accounts
-        if "version" in self.hub_yaml["canvas-hub"] and self.hub_yaml["canvas-hub"]["version"] == 3:
-            self._logger.info("HUB version is 3 --- NO UPGRADE NEEDED")
-            self.device_registered = True
-            # todo: update hostname
-            # todo: get registered user
+        if self.hub_yaml["canvas-hub"]:
+            if "version" in self.hub_yaml["canvas-hub"] and self.hub_yaml["canvas-hub"]["version"] == 3:
+                self._logger.info("HUB version is 3 --- NO UPGRADE NEEDED")
+                # todo: check if certs exist
+                self.device_registered = True
+                # todo: update hostname
+                # todo: get registered user
+
+            if not "version" in self.hub_yaml["canvas-hub"] or \
+                    ("version" in self.hub_yaml["canvas-hub"] and
+                     self.hub_yaml["canvas-hub"]["version"] == 2):
+                self._logger.info("HUB version outdated --- NOW UPGRADING TO V3")
+                self.hub_yaml = constants.DEFAULT_YAML
+        else:
+            self.hub_yaml = constants.DEFAULT_YAML
+
         if not self.device_registered:
             self._logger.info("HUB not registered as device yet. Registering...")
             self._startRegisterThread()

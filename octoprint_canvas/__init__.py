@@ -8,7 +8,14 @@ import flask
 from . import Canvas
 from . import constants
 from . import MQTT
+import os
 
+try:
+    from ruamel.yaml import YAML
+except ImportError:
+    from ruamel.yaml.main import YAML
+yaml = YAML(typ="safe")
+yaml.default_flow_style = False
 
 class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                    octoprint.plugin.AssetPlugin,
@@ -24,14 +31,15 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self._logger.info("%s Plugin STARTED" % self._plugin_info)
         self.canvas = Canvas.Canvas(self)
         self.canvas.checkForRuamelVersion()
-        self.canvas.hub_yaml = self.canvas.loadHubData()
+        self.canvas.hub_yaml = self._loadHubData()
         self.canvas.isHubS = self.canvas.determineHubVersion()
         self.canvas.checkFor0cf0()
         self.canvas.checkIfRootCertExists()
         self.canvas.updatePluginVersions()
         self.canvas.checkForRegistrationAndVersion()
+
         self.mqtt = MQTT.MQTT(self)
-        self.mqtt.hub_yaml = self.canvas.hub_yaml
+        self.mqtt.hub_yaml = self._loadHubData()
         self.mqtt.mqtt_connect()
 
     #SHUTDOWNPLUGIN
@@ -144,6 +152,61 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                     self.canvas.myShadow.disconnect()
         except Exception as e:
             self._logger.info(e)
+
+    def _loadHubData(self):
+        self._logger.info("Loading HUB data")
+        hub_dir_path = os.path.expanduser('~') + "/.mosaicdata"
+        hub_file_path = hub_dir_path + "/canvas-hub-data.yml"
+
+        # if /.mosaicdata doesn't exist yet, make the directory
+        if not os.path.exists(hub_dir_path):
+            os.mkdir(hub_dir_path)
+
+        # if the YML file doesn't exist, make the file
+        if not os.path.isfile(hub_file_path):
+            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
+
+        # access yaml file with all the info
+        hub_yaml = self._loadYAMLFile(hub_file_path)
+
+        # if the yaml file is somehow empty
+        if not hub_yaml:
+            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
+            hub_yaml = self._loadYAMLFile(hub_file_path)
+
+        # for compatibility with older hub zero, if the yaml file doesn't have a "canvas-users" key
+        if not "canvas-users" in hub_yaml and all(key in hub_yaml for key in ("canvas-hub", "versions")):
+            hub_yaml["canvas-users"] = {}
+            self._writeYAMLFile(hub_file_path, hub_yaml)
+            hub_yaml = self._loadYAMLFile(hub_file_path)
+
+        # if, for some reason, yaml file is still missing a property
+        if not all(key in hub_yaml for key in ("canvas-users", "canvas-hub", "versions")):
+            self._logger.info("Resetting YAML file to default")
+            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
+            hub_yaml = self._loadYAMLFile(hub_file_path)
+
+        return hub_yaml
+
+    def _writeFile(self, path, content):
+        data = open(path, "w")
+        data.write(content)
+        data.close()
+
+    def _loadYAMLFile(self, yaml_file_path):
+        yaml_file = open(yaml_file_path, "r")
+        yaml_data = yaml.load(yaml_file)
+        yaml_file.close()
+        return yaml_data
+
+    def _writeYAMLFile(self, yaml_file_path, data):
+        yaml_file = open(yaml_file_path, "w")
+        yaml.dump(data, yaml_file)
+        yaml_file.close()
+
+    def _updateYAMLInfo(self):
+        hub_data_path = os.path.expanduser('~') + "/.mosaicdata/canvas-hub-data.yml"
+        self._writeYAMLFile(hub_data_path, self.hub_yaml)
 
 
 # If you want your plugin to be registered within OctoPrint under a different name than what you defined in setup.py
