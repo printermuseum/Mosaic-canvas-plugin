@@ -21,15 +21,23 @@ class MQTT():
         self._mqtt = None
         self._logger = plugin._logger
         self._mqtt_connected = False
-        self.hub_yaml = {}
+        self.hub_yaml = plugin.loadHubData()
         self._mqtt_subscriptions = []
         self._mqtt_publish_queue = deque()
         self._mqtt_subscribe_queue = deque()
         self.lastTemp = {}
         self.LWT_CONNECTED = "connected"
         self.LWT_DISCONNECTED = "disconnected"
-        self.ORIGIN_NAME = "simcoe"
-        self.PROTOCOL = "x-amzn-mqtt-ca"
+        self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
+        self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
+        self.retain = self.hub_yaml["mqtt"]["broker"]["retain"]
+        self.clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
+        self.client_id = self.hub_yaml["canvas-hub"]["clientId"]  # todo: catch missing client ID?
+        self.device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
+        self.topic_prefix = self.hub_yaml["mqtt"]["publish"]["topicPrefix"]
+        self.origin_name = self.hub_yaml["mqtt"]["publish"]["originName"]
+        self.device_topic_prefix = self.topic_prefix + '/devices/' + self.device_id
+        self.health_topic = self.device_topic_prefix + '/' + self.origin_name + '/broadcast/health'
 
     def _loadYAMLFile(self, yaml_file_path):
         yaml_file = open(yaml_file_path, "r")
@@ -47,30 +55,21 @@ class MQTT():
         self._writeYAMLFile(test_data_path, self.hub_yaml)
 
     def mqtt_connect(self):
-        broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
-        broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
-        retain = self.hub_yaml["mqtt"]["broker"]["retain"]
-        clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
-        client_id = self.hub_yaml["canvas-hub"]["clientId"]  # todo: catch missing client ID?
-        device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
-        topic_prefix = self.hub_yaml["mqtt"]["publish"]["topicPrefix"]
-        origin_name = self.hub_yaml["mqtt"]["publish"]["originName"]
-        device_topic_prefix = topic_prefix + '/devices/' + device_id
-        health_topic = device_topic_prefix + '/' + origin_name + '/broadcast/health'
-
-        if broker_endpoint is None:
+        if self.broker_endpoint is None:
             self._logger.warn("Broker URL is None, can't connect to broker")
             return
 
         if self._mqtt is None:
             try:
-                self._mqtt = mqtt.Client(client_id=client_id, clean_session=clean_session)
+                self._mqtt = mqtt.Client(client_id=self.client_id, clean_session=self.clean_session)
                 self._mqtt.tls_set_context(context=self._ssl_alpn())
-                self._mqtt.will_set(health_topic, self.LWT_DISCONNECTED, qos=0, retain=retain)
+                self._mqtt.will_set(self.health_topic, self.LWT_DISCONNECTED, qos=0, retain=self.retain)
                 self._logger.info("start MQTT connection")
-                self._mqtt.connect(broker_endpoint, port=broker_port)
+                self._mqtt.connect(self.broker_endpoint, port=self.broker_port)
                 self._logger.info("MQTT connection success")
                 self._mqtt.loop_start()
+                time.sleep(10)
+                self.mqtt_disconnect()
             except Exception as e:
                 self._logger.error("exception main()")
                 self._logger.error("e obj:{}".format(vars(e)))
@@ -85,8 +84,7 @@ class MQTT():
             if lwt is None:
                 lwt = self._get_topic("lw")
             if lwt:
-                _retain = self._settings.get_boolean(["broker", "retain"])
-                self._mqtt.publish(lwt, self.LWT_DISCONNECTED, qos=1, retain=_retain)
+                self._mqtt.publish(lwt, self.LWT_DISCONNECTED, qos=1, retain=self.retain)
 
         self._mqtt.loop_stop()
 
@@ -255,4 +253,3 @@ class MQTT():
         except Exception as e:
             print("exception ssl_alpn()")
             raise e
-
