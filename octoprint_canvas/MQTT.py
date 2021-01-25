@@ -214,6 +214,7 @@ class MQTT:
             topic, callback, args, kwargs = subscription
             if topic_matches_sub(topic, msg.topic):
                 args = [msg.topic, msg.payload] + args
+                self._logger.info('on message' + str(args));
                 kwargs.update(dict(retained=msg.retain, qos=msg.qos))
                 try:
                     callback(*args, **kwargs)

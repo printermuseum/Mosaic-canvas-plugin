@@ -11,6 +11,7 @@ from io import BytesIO, open  # for Python 2 & 3
 from future.utils import listvalues, lmap  # for Python 2 & 3
 from . import constants
 from . import Shadow
+import jwt
 
 try:
     from ruamel.yaml import YAML
@@ -24,7 +25,6 @@ if os.path.abspath(".") is "/":
     env_path = "/home/pi/.env"
 load_dotenv(env_path)
 BASE_URL_API = os.getenv("DEV_BASE_URL_API", "api-dev.canvas3d.co/")
-
 
 class Canvas():
     def __init__(self, plugin):
@@ -43,9 +43,17 @@ class Canvas():
 
         self.device_registered = False
 
+        self.path = os.path.expanduser('~') + "/.mosaicdata/"
+        self.cert_path = self.path + "certificate.pem.crt"
+        self.private_path = self.path + "private.pem.key"
+        self.public_path = self.path + "public.pem.key"
+
     ##############
     # PRIVATE
     ##############
+    def _readFile(self, path):
+        data = open(path, "r")
+        return data.read()
 
     def _writeFile(self, path, content):
         data = open(path, "w")
@@ -138,13 +146,9 @@ class Canvas():
                                                device=response["device"])
 
             # create certs
-            path = os.path.expanduser('~') + "/.mosaicdata/"
-            cert_path = path + "certificate.pem.crt"
-            private_path = path + "private.pem.key"
-            public_path = path + "public.pem.key"
-            self._writeFile(cert_path, response["certificate"]["pem"])
-            self._writeFile(private_path, response["certificate"]["privateKey"])
-            self._writeFile(public_path, response["certificate"]["publicKey"])
+            self._writeFile(self.cert_path, response["certificate"]["pem"])
+            self._writeFile(self.private_path, response["certificate"]["privateKey"])
+            self._writeFile(self.public_path, response["certificate"]["publicKey"])
 
             # construct topics
             device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
@@ -518,3 +522,36 @@ class Canvas():
         if displayLog:
             self._logger.info("Sending UIUpdate from Canvas Plugin")
         self._plugin_manager.send_plugin_message(self._identifier, data)
+
+    def getActivationCode(self):
+        if not "linkedAccountId" in self.hub_yaml["canvas-hub"]["device"]:
+            if not self.accessTokenValid():
+                self.getNewAccessToken()
+            url = "https://" + BASE_URL_API + "api/devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + \
+                  "/activation-code"
+            payload = {"token": self.hub_yaml["canvas-hub"]["accessToken"]}
+            try:
+                response = requests.post(url, json=payload)
+                response_body = response.json()
+                if response.status_code <= 400:
+                    return response_body
+            except requests.exceptions.RequestException as e:
+                raise Exception(e)
+
+    def getNewAccessToken(self):
+        url = "https://" + BASE_URL_API + "api/devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + "/token"
+        payload = {"token": self.hub_yaml["canvas-hub"]["refreshToken"]}
+        try:
+            response = requests.post(url, json=payload)
+            response_body = response.json()
+            if response.status_code >= 400:
+                return response_body
+        except requests.exceptions.RequestException as e:
+            raise Exception(e)
+
+    def accessTokenValid(self):
+        public_string = "b" + self._readFile(self.public_path)
+        decoded_jwt = jwt.decode(self.hub_yaml["canvas-hub"]["accessToken"], public_string,
+                                 options={"verify_signature": False})
+
+        return True if ('exp' in decoded_jwt and decoded_jwt['exp'] > int(time.time())) else False

@@ -31,15 +31,14 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self._logger.info("%s Plugin STARTED" % self._plugin_info)
         self.canvas = Canvas.Canvas(self)
         self.canvas.checkForRuamelVersion()
-        self.canvas.hub_yaml = self.loadHubData()
         self.canvas.isHubS = self.canvas.determineHubVersion()
         self.canvas.checkFor0cf0()
         self.canvas.checkIfRootCertExists()
         self.canvas.updatePluginVersions()
         self.canvas.checkForRegistrationAndVersion()
-
         self.mqtt = MQTT.MQTT(self)
         self.mqtt.mqtt_connect()
+        self.canvas.getActivationCode()
 
     #SHUTDOWNPLUGIN
     def on_shutdown(self):
@@ -192,6 +191,11 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         data.write(content)
         data.close()
 
+    def _readFile(self, path):
+        data = open(path, "r")
+        data.read()
+        data.close()
+
     def _loadYAMLFile(self, yaml_file_path):
         yaml_file = open(yaml_file_path, "r")
         yaml_data = yaml.load(yaml_file)
@@ -206,7 +210,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
     def _updateYAMLInfo(self):
         hub_data_path = os.path.expanduser('~') + "/.mosaicdata/canvas-hub-data.yml"
         self._writeYAMLFile(hub_data_path, self.hub_yaml)
-
 
 # If you want your plugin to be registered within OctoPrint under a different name than what you defined in setup.py
 # ("OctoPrint-PluginSkeleton"), you may define that here. Same goes for the other metadata derived from setup.py that
