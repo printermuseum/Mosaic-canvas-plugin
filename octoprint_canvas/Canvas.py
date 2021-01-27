@@ -523,28 +523,34 @@ class Canvas():
             self._logger.info("Sending UIUpdate from Canvas Plugin")
         self._plugin_manager.send_plugin_message(self._identifier, data)
 
+    def checkLinkedAccount(self):
+        if "linkedAccountId" in self.hub_yaml["canvas-hub"]["device"]:
+            return True
+        else:
+            return False
+
     def getActivationCode(self):
-        if not "linkedAccountId" in self.hub_yaml["canvas-hub"]["device"]:
-            if not self.accessTokenValid():
-                self.getNewAccessToken()
-            url = "https://" + BASE_URL_API + "api/devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + \
-                  "/activation-code"
-            payload = {"token": self.hub_yaml["canvas-hub"]["accessToken"]}
-            try:
-                response = requests.post(url, json=payload)
-                response_body = response.json()
-                if response.status_code <= 400:
-                    return response_body
-            except requests.exceptions.RequestException as e:
-                raise Exception(e)
+        if not self.accessTokenValid():
+            self.getNewAccessToken()
+        url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + \
+              "/activation-code"
+        headers = {"Authorization": "Bearer " + self.hub_yaml["canvas-hub"]["accessToken"]}
+        try:
+            response = requests.post(url, headers=headers)
+            response_body = response.json()
+            if not response.status_code >= 400:
+                self.updateUI({"command": "newActivationCode", "data": response_body["activationCode"]})
+
+        except requests.exceptions.RequestException as e:
+            raise Exception(e)
 
     def getNewAccessToken(self):
-        url = "https://" + BASE_URL_API + "api/devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + "/token"
+        url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + "/token"
         payload = {"token": self.hub_yaml["canvas-hub"]["refreshToken"]}
         try:
             response = requests.post(url, json=payload)
             response_body = response.json()
-            if response.status_code >= 400:
+            if not response.status_code >= 400:
                 return response_body
         except requests.exceptions.RequestException as e:
             raise Exception(e)

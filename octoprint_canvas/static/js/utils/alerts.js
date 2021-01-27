@@ -60,4 +60,11 @@ const CanvasAlerts = {
       inputPlaceholder: "Don't show me this again"
     });
   },
+  newActivationCode: activationCode => {
+    return swal({
+      type: "success",
+      title: `Your Activation Code is ${activationCode}`,
+      html: `Visit <a href="http://canvas3d.io/activation">Canvas</a> to link your account`
+    });
+  },
 };

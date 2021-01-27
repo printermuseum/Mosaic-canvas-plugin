@@ -255,6 +255,9 @@ function CanvasViewModel(parameters) {
           });
           CanvasAlerts.importantUpdate(message.data);
           break;
+        case "newActivationCode":
+          CanvasAlerts.newActivationCode(message.data);
+          break;
         default:
         // do nothing
       }

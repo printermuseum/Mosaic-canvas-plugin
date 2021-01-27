@@ -38,7 +38,9 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.canvas.checkForRegistrationAndVersion()
         self.mqtt = MQTT.MQTT(self)
         self.mqtt.mqtt_connect()
-        self.canvas.getActivationCode()
+        linked = self.canvas.checkLinkedAccount()
+        if not linked:
+            self.canvas.getActivationCode()
 
     #SHUTDOWNPLUGIN
     def on_shutdown(self):
