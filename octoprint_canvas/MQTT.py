@@ -116,8 +116,7 @@ class MQTT:
             else:
                 return False
 
-        _retain = self._settings.get_boolean(["broker", "retain"])
-        self._mqtt.publish(topic, payload=payload, retain=_retain, qos=qos)
+        self._mqtt.publish(topic, payload=payload, retain=self.retain, qos=qos)
         self._logger.debug("Sent message: {topic} - {payload}, retain={_retain}".format(**locals()))
         return True
 
