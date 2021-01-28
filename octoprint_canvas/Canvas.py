@@ -471,23 +471,10 @@ class Canvas():
     # 3. USER FUNCTIONS
     def addUser(self, loginInfo):
         if self.device_registered:
-            loginData = loginInfo["data"]
-            payload = {"password": loginData["password"]}
-            if "username" in loginData:
-                payload["username"] = loginData["username"]
-            elif "email" in loginData:
-                payload["email"] = loginData["email"]
-            url = "https://" + BASE_URL_API + "users/login"
-            try:
-                response = requests.post(url, json=payload)
-                response_body = response.json()
-                if response.status_code >= 400:
-                    self.updateUI({"command": "invalidUserCredentials"})
-                    raise Exception(constants.INVALID_USER_CREDENTIALS)
-                else:
-                    self._verifyUserInYAML(response_body)
-            except requests.exceptions.RequestException as e:
-                raise Exception(e)
+            linked = self.checkLinkedAccount()
+            if not linked:
+                print('device is registered and not linked')
+                self.getActivationCode()
         else:
             self.updateUI({"command": "hubNotRegistered"})
             raise Exception(constants.HUB_NOT_REGISTERED)
@@ -531,14 +518,17 @@ class Canvas():
 
     def getActivationCode(self):
         if not self.accessTokenValid():
-            self.getNewAccessToken()
+            self.hub_yaml["canvas-hub"]["accessToken"] = self.getNewAccessToken()
         url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + \
               "/activation-code"
-        headers = {"Authorization": "Bearer " + self.hub_yaml["canvas-hub"]["accessToken"]}
+        access_token = self.hub_yaml["canvas-hub"]["accessToken"]
+        headers = {"Authorization": "Bearer %s" % access_token}
         try:
-            response = requests.post(url, headers=headers)
+            response = requests.get(url, headers=headers)
             response_body = response.json()
-            if not response.status_code >= 400:
+            if response.status_code >= 400:
+                self._logger.info('Error getting response: ', response_body)
+            else:
                 self.updateUI({"command": "newActivationCode", "data": response_body["activationCode"]})
 
         except requests.exceptions.RequestException as e:
@@ -551,7 +541,7 @@ class Canvas():
             response = requests.post(url, json=payload)
             response_body = response.json()
             if not response.status_code >= 400:
-                return response_body
+                return response_body['accessToken']
         except requests.exceptions.RequestException as e:
             raise Exception(e)
 

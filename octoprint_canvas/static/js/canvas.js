@@ -124,13 +124,9 @@ function CanvasViewModel(parameters) {
 
   self.addUser = () => {
     CanvasUI.loadingOverlay(true, 'addUser');
-    const propertyName = self.userInput().includes("@") ? "email" : "username"
     const payload = {
       command: "addUser",
-      data: {
-        [propertyName]: self.userInput(),
-        password: self.password(),
-      },
+      data: {},
     };
     self.ajaxRequest(payload).always(value => {
       $(".add-user input").val("");
