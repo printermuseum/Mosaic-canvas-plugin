@@ -32,7 +32,7 @@ class MQTT:
         self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
         self.retain = self.hub_yaml["mqtt"]["broker"]["retain"]
         self.clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
-        self.client_id = self.hub_yaml["canvas-hub"]["clientId"]  # todo: catch missing client ID?
+        self.client_id = self.hub_yaml["canvas-hub"]["clientId"]
         self.health_topic = self.hub_yaml["mqtt"]["topics"]["healthTopic"]
 
     def _loadYAMLFile(self, yaml_file_path):
@@ -64,7 +64,7 @@ class MQTT:
                 self._mqtt.on_disconnect = self._on_mqtt_disconnect
                 self._mqtt.on_message = self._on_mqtt_message
                 self._logger.info("start MQTT connection")
-                self._mqtt.connect_async(self.broker_endpoint, port=self.broker_port)
+                self._mqtt.connect(self.broker_endpoint, port=self.broker_port)
                 self._logger.info("MQTT connection success")
                 if self._mqtt.loop_start() == mqtt.MQTT_ERR_INVAL:
                     self._logger.error("Could not start MQTT connection, loop_start returned MQTT_ERR_INVAL")
@@ -189,10 +189,9 @@ class MQTT:
         subbed_topics = self.hub_yaml["mqtt"]["topics"]
         subbed_topics.pop('healthTopic', None)
         subbed_topics = list(subbed_topics.values())
+        subbed_topics = list(map(lambda t: (t, 0), {topic for topic in subbed_topics}))
         if subbed_topics:
-            for topic in subbed_topics:
-                self._mqtt.subscribe(topic)
-                self._logger.info("Subscribed to topic: " + topic)
+            self._mqtt.subscribe(subbed_topics)
         self._mqtt_connected = True
 
     def _on_mqtt_disconnect(self, client, userdata, rc):
@@ -207,6 +206,7 @@ class MQTT:
         self._mqtt_connected = False
 
     def _on_mqtt_message(self, client, userdata, msg):
+        self._logger.info('on message ' + str(msg.payload.decode("utf-8")))
         if not client == self._mqtt:
             return
 
@@ -214,7 +214,7 @@ class MQTT:
             topic, callback, args, kwargs = subscription
             if topic_matches_sub(topic, msg.topic):
                 args = [msg.topic, msg.payload] + args
-                self._logger.info('on message' + str(args));
+                self._logger.info('on message' + str(args))
                 kwargs.update(dict(retained=msg.retain, qos=msg.qos))
                 try:
                     callback(*args, **kwargs)
