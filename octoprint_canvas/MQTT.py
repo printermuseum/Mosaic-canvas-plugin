@@ -9,6 +9,7 @@ import ssl
 from . import constants
 import paho.mqtt.client as mqtt
 from paho.mqtt.client import topic_matches_sub
+from . import MQTTRouter
 
 try:
     from ruamel.yaml import YAML
@@ -34,6 +35,7 @@ class MQTT:
         self.clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
         self.client_id = self.hub_yaml["canvas-hub"]["clientId"]
         self.health_topic = self.hub_yaml["mqtt"]["topics"]["healthTopic"]
+        self.mqttRouter = MQTTRouter.Router(self)
 
     def _loadYAMLFile(self, yaml_file_path):
         yaml_file = open(yaml_file_path, "r")
@@ -205,7 +207,7 @@ class MQTT:
         self._mqtt_connected = False
 
     def _on_mqtt_message(self, client, userdata, msg):
-        self._logger.info('on message ' + str(msg.payload.decode("utf-8")))
+        self.mqttRouter.router(msg.topic, msg.payload.decode("utf-8"))
         if not client == self._mqtt:
             return
 
