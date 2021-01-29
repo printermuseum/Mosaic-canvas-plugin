@@ -169,11 +169,6 @@ class Canvas():
             self.hub_yaml["canvas-hub"].update(version=3)
             self._updateYAMLInfo()
             # self._getDevice()
-
-            # todo: send user and activation code to titanium via link (activation code)
-            # todo: get activation code using access code
-            # todo: connect device using mqtt to broker (broker_url, args)
-            # todo:
         else:
             self._logger.info("no refresh token from response")
 
