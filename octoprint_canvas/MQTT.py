@@ -35,7 +35,7 @@ class MQTT:
         self.clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
         self.client_id = self.hub_yaml["canvas-hub"]["clientId"]
         self.health_topic = self.hub_yaml["mqtt"]["topics"]["healthTopic"]
-        self.mqttRouter = MQTTRouter.Router(self)
+        self.mqttRouter = MQTTRouter.Router(self, plugin)
 
     def _loadYAMLFile(self, yaml_file_path):
         yaml_file = open(yaml_file_path, "r")
@@ -207,7 +207,9 @@ class MQTT:
         self._mqtt_connected = False
 
     def _on_mqtt_message(self, client, userdata, msg):
-        self.mqttRouter.router(msg.topic, msg.payload.decode("utf-8"))
+        print('~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~')
+        print('message recieved. sending to router')
+        self.mqttRouter.router(msg.topic, json.loads(msg.payload.decode("utf-8")))
         if not client == self._mqtt:
             return
 
