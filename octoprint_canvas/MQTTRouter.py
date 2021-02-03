@@ -14,6 +14,7 @@ class Router:
         self.device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
         self._printer = plugin._printer
         self.count = 0
+        self.canvas = plugin.canvas
 
     def router(self, topic, payload):
         subbed_topics = self.hub_yaml["mqtt"]["topics"]
@@ -37,30 +38,76 @@ class Router:
             y = payload["payload"]["query"]["move"][0]["y"]
             z = payload["payload"]["query"]["move"][0]["z"]
             self._printer.jog(axes={"x": x, "y": y, "z": z}, relative=True)
+            e = payload["payload"]["query"]["move"][0]["e"]
+            f = payload["payload"]["query"]["move"][0]["f"]
+            if f:
+                self._printer.feed_rate(f)
+            if e:
+                self._printer.extrude(e)
             pass
         elif topic == '/printer/home':
+            axes = payload["payload"]["query"]["axes"]
+            if not axes:
+                axes = ['x', 'y', 'z']
+            self._printer.home(axes)
             pass
         elif topic == '/printer/fan':
+            speed = payload["payload"]["query"]["speed"]
+            if speed == 0:
+                self._printer.commands("M107")
+            elif 0 < speed < 100:
+                self._printer.commands("M106 S" + str(255*speed*.01))
             pass
         elif topic == '/printer/motor':
+            # todo: check motor state
+            motors_active = False
+            if motors_active:
+                self._printer.commands("M18")  # disable motors
+            else:
+                self._printer.commands("M17")  # enable motors
             pass
         elif topic == '/printer/temperature':
             self._printer.set_temperature(heater='tool0', value=payload["payload"]["query"]["temperature"]["nozzle"][0])
             pass
         elif topic == '/printer/start':
+            # todo: ensure all files are locally available
+            path = payload["payload"]["query"]["filepath"]
+            self._printer.select_file()
             pass
         elif topic == '/printer/cancel':
+            self._printer.cancel_print()
             pass
         elif topic == '/printer/pause':
+            printer_state = self._printer.get_state_id()
+            # todo: if printer state is not operational or printing
+            self._printer.pause_print()
             pass
         elif topic == '/printer/resume':
+            printer_state = self._printer.get_state_id()
+            # todo: if printer state is paused
+            self._printer.resume_print()
             pass
         elif topic == '/command':
             self._printer.commands(payload["payload"]["query"]["command"])
             pass
         elif topic == '/storage':
+            method = payload["payload"]["method"]
+            if method == 'PUT':
+                pass
+            elif method == 'GET':
+                pass
+            elif method == 'POST':
+                pass
+            elif method == 'DELETE':
+                pass
+            # todo: compose storage paths
             pass
         elif topic == '/calibration':
+            method = payload["payload"]["method"]
+            if method == 'GET':
+                pass
+            elif method == 'POST':
+                pass
             pass
 
     def _removePrefix(self, text, prefix):

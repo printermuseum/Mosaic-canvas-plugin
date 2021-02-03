@@ -207,8 +207,6 @@ class MQTT:
         self._mqtt_connected = False
 
     def _on_mqtt_message(self, client, userdata, msg):
-        print('~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~')
-        print('message recieved. sending to router')
         self.mqttRouter.router(msg.topic, json.loads(msg.payload.decode("utf-8")))
         if not client == self._mqtt:
             return
