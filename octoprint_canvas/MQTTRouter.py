@@ -38,8 +38,27 @@ class Router:
             self.errors.errorHandler(valError)
             pass
 
-    def _requestRouter(self, topic, payload):
+    def _requestRouter(self, topic, msg):
+        req_origin_id = msg["header"]["originID"]
+        device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
+        response_topic = 'canvas-development/devices/' + device_id + '/' + req_origin_id + '/response' + topic
+        req_msg_id = msg["header"]["msgID"]
+        response_status = 204
+        response_body = {
+            "response": "No Content"
+        }
         if topic == '/printer/state':
+            response_body = {
+                "simcoe": {
+
+                },
+                "palette": {
+
+                },
+                "printer": {
+
+                }
+            }
             pass
         elif topic == '/printer/move':
             x = payload["payload"]["query"]["move"][0]["x"]
@@ -117,8 +136,22 @@ class Router:
             elif method == 'POST':
                 pass
             pass
+        self._publishResponse(response_topic, req_msg_id, response_body, response_status)
 
     def _removePrefix(self, text, prefix):
         if text.startswith(prefix):
             return text[len(prefix):]
         return text
+
+    def _publishResponse(self, response_topic, req_msg_id, response_body, response_status):
+        response_msg = {
+            "header": {
+                "originID": "simcoe",
+                "msgID": req_msg_id
+            },
+            "payload": {
+                "status": response_status,
+                "body": response_body,
+            },
+        }
+        self.mqtt.mqtt_publish(response_topic, response_msg)
