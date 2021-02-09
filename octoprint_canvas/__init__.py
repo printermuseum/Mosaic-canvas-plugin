@@ -9,6 +9,9 @@ from . import Canvas
 from . import constants
 from . import MQTT
 import os
+from . import CanvasErrors
+import cgitb
+cgitb.enable(format='text')
 
 try:
     from ruamel.yaml import YAML
@@ -29,6 +32,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
     # STARTUPPLUGIN
     def on_after_startup(self):
         self._logger.info("%s Plugin STARTED" % self._plugin_info)
+        self.errors = CanvasErrors.CanvasErrors(self)
         self.canvas = Canvas.Canvas(self)
         self.canvas.checkForRuamelVersion()
         self.canvas.isHubS = self.canvas.determineHubVersion()
