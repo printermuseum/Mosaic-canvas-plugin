@@ -33,16 +33,12 @@ class Canvas():
         self._identifier = plugin._identifier
         self._settings = plugin._settings
         self._plugin_version = plugin._plugin_version
-
         self.aws_connection = False
         self.hub_registered = False  # todo: replace with self.device_registered
-
         self.hub_yaml = plugin.loadHubData()
         self.isHubS = False
         self.registerThread = None
-
         self.device_registered = False
-
         self.path = os.path.expanduser('~') + "/.mosaicdata/"
         self.cert_path = self.path + "certificate.pem.crt"
         self.private_path = self.path + "private.pem.key"
