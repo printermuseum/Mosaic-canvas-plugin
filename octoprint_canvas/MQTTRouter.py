@@ -1,4 +1,6 @@
 
+import cgitb
+cgitb.enable(format='text')
 
 try:
     from ruamel.yaml import YAML
@@ -15,19 +17,25 @@ class Router:
         self._printer = plugin._printer
         self.count = 0
         self.canvas = plugin.canvas
+        self.errors = plugin.errors
+        self.mqtt = mqtt
 
     def router(self, topic, payload):
-        subbed_topics = self.hub_yaml["mqtt"]["topics"]
-        subbed_topics.pop('healthTopic', None)
-        request_prefix = str(subbed_topics.get("deviceRequestTopicPrefix")).split('/#')[0]
-        request_topic = self._removePrefix(topic, request_prefix)
-        if topic == subbed_topics.get('allCanvasHubs'):
-            pass
-        elif topic == subbed_topics.get('allDevices'):
-            pass
-        elif topic.startswith(request_prefix):
-            self._requestRouter(request_topic, payload)
-        elif topic == subbed_topics.get('deviceTopicPrefix'):
+        try:
+            subbed_topics = self.hub_yaml["mqtt"]["topics"]
+            subbed_topics.pop('healthTopic', None)
+            request_prefix = str(subbed_topics.get("deviceRequestTopicPrefix")).split('/#')[0]
+            request_topic = self._removePrefix(topic, request_prefix)
+            if topic == subbed_topics.get('allCanvasHubs'):
+                pass
+            elif topic == subbed_topics.get('allDevices'):
+                pass
+            elif topic.startswith(request_prefix):
+                self._requestRouter(request_topic, payload)
+            elif topic == subbed_topics.get('deviceTopicPrefix'):
+                pass
+        except ValueError as valError:
+            self.errors.errorHandler(valError)
             pass
 
     def _requestRouter(self, topic, payload):
