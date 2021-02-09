@@ -61,44 +61,46 @@ class Router:
             }
             pass
         elif topic == '/printer/move':
-            x = payload["payload"]["query"]["move"][0]["x"]
-            y = payload["payload"]["query"]["move"][0]["y"]
-            z = payload["payload"]["query"]["move"][0]["z"]
+            f, x, y, z, e = 1, 0, 0, 0, 0
+            if "f" in msg["payload"]["query"]:
+                f = msg["payload"]["query"]["f"]
+            self._printer.feed_rate(f)
+            if "x" in msg["payload"]["query"]:
+                x = msg["payload"]["query"]["x"]
+            if "y" in msg["payload"]["query"]:
+                y = msg["payload"]["query"]["y"]
+            if "z" in msg["payload"]["query"]:
+                z = msg["payload"]["query"]["z"]
             self._printer.jog(axes={"x": x, "y": y, "z": z}, relative=True)
-            e = payload["payload"]["query"]["move"][0]["e"]
-            f = payload["payload"]["query"]["move"][0]["f"]
-            if f:
-                self._printer.feed_rate(f)
-            if e:
-                self._printer.extrude(e)
+            if "e" in msg["payload"]["query"]:
+                e = msg["payload"]["query"]["e"]
+            self._printer.extrude(e)
             pass
         elif topic == '/printer/home':
-            axes = payload["payload"]["query"]["axes"]
+            axes = msg["payload"]["query"]["axes"]
             if not axes:
                 axes = ['x', 'y', 'z']
             self._printer.home(axes)
             pass
         elif topic == '/printer/fan':
-            speed = payload["payload"]["query"]["speed"]
+            speed = msg["payload"]["query"]["speed"]
             if speed == 0:
                 self._printer.commands("M107")
             elif 0 < speed < 100:
                 self._printer.commands("M106 S" + str(255*speed*.01))
             pass
         elif topic == '/printer/motor':
-            # todo: check motor state
-            motors_active = False
-            if motors_active:
-                self._printer.commands("M18")  # disable motors
-            else:
+            if msg["payload"]["query"]["on"]:
                 self._printer.commands("M17")  # enable motors
+            else:
+                self._printer.commands("M18")  # disable motors
             pass
         elif topic == '/printer/temperature':
-            self._printer.set_temperature(heater='tool0', value=payload["payload"]["query"]["temperature"]["nozzle"][0])
+            self._printer.set_temperature(heater='tool0', value=msg["payload"]["query"]["nozzle"][0])
             pass
         elif topic == '/printer/start':
             # todo: ensure all files are locally available
-            path = payload["payload"]["query"]["filepath"]
+            path = msg["payload"]["query"]["filepath"]
             self._printer.select_file()
             pass
         elif topic == '/printer/cancel':
@@ -115,10 +117,10 @@ class Router:
             self._printer.resume_print()
             pass
         elif topic == '/command':
-            self._printer.commands(payload["payload"]["query"]["command"])
+            self._printer.commands(msg["payload"]["query"]["command"])
             pass
         elif topic == '/storage':
-            method = payload["payload"]["method"]
+            method = msg["payload"]["method"]
             if method == 'PUT':
                 pass
             elif method == 'GET':
@@ -130,7 +132,7 @@ class Router:
             # todo: compose storage paths
             pass
         elif topic == '/calibration':
-            method = payload["payload"]["method"]
+            method = msg["payload"]["method"]
             if method == 'GET':
                 pass
             elif method == 'POST':
