@@ -117,9 +117,9 @@ class MQTT:
                 return True
             else:
                 return False
-
-        self._mqtt.publish(topic, payload=payload, retain=self.retain, qos=qos)
-        self._logger.debug("Sent message: {topic} - {payload}, retain={_retain}".format(**locals()))
+        retain = self.retain
+        self._mqtt.publish(topic, payload=payload, retain=retain, qos=qos)
+        self._logger.debug("Sent message: {topic} - {payload}, retain={retain}".format(**locals()))
         return True
 
     def mqtt_subscribe(self, topic, callback, args=None, kwargs=None):
