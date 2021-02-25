@@ -154,17 +154,17 @@ class Canvas():
             all_canvas_hubs = topic_prefix + '/devices/canvas-hub'
             device_topic_prefix = topic_prefix + '/devices/' + device_id
             device_request_topic_prefix = device_topic_prefix + '/' + origin_name + '/request/#'
-            health_topic = device_topic_prefix + '/' + origin_name + '/broadcast/health'
-            self.hub_yaml["mqtt"]["topics"].update(allDevices=all_devices,
+            broadcast_health_topic = device_topic_prefix + '/' + origin_name + '/broadcast/health'
+            broadcast_state_topic = device_topic_prefix + '/' + origin_name + '/broadcast/state'
+            self.hub_yaml["mqtt"]["topics"]['requests'].update(allDevices=all_devices,
                                                    allCanvasHubs=all_canvas_hubs,
                                                    deviceTopicPrefix=device_topic_prefix,
-                                                   deviceRequestTopicPrefix=device_request_topic_prefix,
-                                                   healthTopic=health_topic)
-
+                                                   deviceRequestTopicPrefix=device_request_topic_prefix)
+            self.hub_yaml["mqtt"]["topics"]['broadcasts'].update(healthTopic=broadcast_health_topic,
+                                                                 stateTopic=broadcast_state_topic)
             self.device_registered = True
             self.hub_yaml["canvas-hub"].update(version=3)
             self._updateYAMLInfo()
-            # self._getDevice()
         else:
             self._logger.info("no refresh token from response")
 
@@ -224,9 +224,10 @@ class Canvas():
 
     def _updateUsersOnUI(self):
         # make a list of usernames
-        if "canvas-users" in self.hub_yaml:
-            usersValueList = listvalues(self.hub_yaml["canvas-users"])  # for Python 2 & 3
+        if "canvas-user" in self.hub_yaml:
+            usersValueList = listvalues(self.hub_yaml["canvas-user"])  # for Python 2 & 3
             list_of_users = lmap(lambda user: {key: user[key] for key in ["username"]}, usersValueList)  # for Python 2 & 3
+            self._logger.info('list of users: ', list_of_users)
             self.updateUI({"command": "DisplayRegisteredUsers", "data": list_of_users})
 
     def _streamFileProgress(self, response, filename, project_id):
@@ -464,7 +465,7 @@ class Canvas():
         if self.device_registered:
             linked = self.checkLinkedAccount()
             if not linked:
-                print('device is registered and not linked')
+                self._logger.info('device is registered and not linked')
                 self.getActivationCode()
         else:
             self.updateUI({"command": "hubNotRegistered"})
@@ -508,14 +509,17 @@ class Canvas():
             return False
 
     def getActivationCode(self):
-        if not self.accessTokenValid():
-            self.hub_yaml["canvas-hub"]["accessToken"] = self.getNewAccessToken()
+        self._logger.info('~~~~~~~~~~~~~~~~~~~~~~~~')
+        self._logger.info('getting activation code')
+        # if not self.accessTokenValid():
+        self.hub_yaml["canvas-hub"]["accessToken"] = self.getNewAccessToken()
         url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + \
               "/activation-code"
         access_token = self.hub_yaml["canvas-hub"]["accessToken"]
         headers = {"Authorization": "Bearer %s" % access_token}
         try:
             response = requests.get(url, headers=headers)
+            self._logger.info('response: ' + str(response))
             response_body = response.json()
             if response.status_code >= 400:
                 self._logger.info('Error getting response: ', response_body)
@@ -524,21 +528,33 @@ class Canvas():
 
         except requests.exceptions.RequestException as e:
             raise Exception(e)
+        except jwt.ExpiredSignature:
+            self._logger.info("Invalid Token")
 
     def getNewAccessToken(self):
+        self._logger.info('getting new access token')
         url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + "/token"
         payload = {"token": self.hub_yaml["canvas-hub"]["refreshToken"]}
         try:
             response = requests.post(url, json=payload)
             response_body = response.json()
+            self._logger.info('response: ' + str(response))
+            self._logger.info('response_body: ' + str(response_body))
             if not response.status_code >= 400:
                 return response_body['accessToken']
         except requests.exceptions.RequestException as e:
             raise Exception(e)
+        except jwt.ExpiredSignature:
+            self._logger.info("Invalid Token")
 
     def accessTokenValid(self):
-        public_string = "b" + self._readFile(self.public_path)
-        decoded_jwt = jwt.decode(self.hub_yaml["canvas-hub"]["accessToken"], public_string,
-                                 options={"verify_signature": False})
-
-        return True if ('exp' in decoded_jwt and decoded_jwt['exp'] > int(time.time())) else False
+        # self._logger.info('accessTokenValid')
+        # public_string = "b" + self._readFile(self.public_path)
+        # decoded_jwt = jwt.decode(self.hub_yaml["canvas-hub"]["accessToken"], public_string,
+        #                          options={"verify_signature": False})
+        # self._logger.info('accessTokenValid: returning ...')
+        # try:
+        #     return True if ('exp' in decoded_jwt and decoded_jwt['exp'] > int(time.time())) else False
+        # except jwt.ExpiredSignature:
+        #     self._logger.info("Token error; ", jwt.ExpiredSignature)
+        return True

@@ -216,7 +216,8 @@ function CanvasViewModel(parameters) {
     if (pluginIdent === "canvas") {
       switch (message.command) {
         case "DisplayRegisteredUsers":
-          self.users(message.data);
+          console.log('message', message);
+          self.users([message.data]);
           break;
         case "AWS":
           self.handleAWSConnection(message);

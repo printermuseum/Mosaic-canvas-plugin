@@ -40,7 +40,10 @@ DEFAULT_YAML = (
                 'topicPrefix': 'canvas-development',
                 'originName': 'simcoe',
             },
-            'topics': {}
+            'topics': {
+                'requests': {},
+                'broadcasts': {}
+            }
         },
     }
 )

@@ -29,12 +29,26 @@ class MQTT:
         self._mqtt_publish_queue = deque()
         self._mqtt_subscribe_queue = deque()
         self.lastTemp = {}
-        self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
-        self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
-        self.retain = self.hub_yaml["mqtt"]["broker"]["retain"]
-        self.clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
-        self.client_id = self.hub_yaml["canvas-hub"]["clientId"]
-        self.health_topic = self.hub_yaml["mqtt"]["topics"]["healthTopic"]
+        self.broker_endpoint = ''
+        self.broker_port = ''
+        self.retain = ''
+        self.clean_session = ''
+        self.health_topic = ''
+        self.client_id = ''
+        self._logger.info('Starting MQTT')
+        try:
+
+            if "mqtt" in self.hub_yaml:
+                self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
+                self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
+                self.retain = self.hub_yaml["mqtt"]["broker"]["retain"]
+                self.clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
+                self.health_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["healthTopic"]
+
+            if "canvas-hub" in self.hub_yaml:
+                self.client_id = self.hub_yaml["canvas-hub"]["clientId"]
+        except KeyError as keyError:
+            self._logger.info('keyError: ', keyError)
         self.mqttRouter = MQTTRouter.Router(self, plugin)
 
     def _loadYAMLFile(self, yaml_file_path):
@@ -187,8 +201,7 @@ class MQTT:
                 pass
 
         # subscribe to topics
-        subbed_topics = self.hub_yaml["mqtt"]["topics"]
-        subbed_topics.pop('healthTopic', None)
+        subbed_topics = self.hub_yaml["mqtt"]["topics"]["requests"]
         subbed_topics = list(subbed_topics.values())
         subbed_topics = list(map(lambda t: (t, 0), {topic for topic in subbed_topics}))
         if subbed_topics:
@@ -207,6 +220,8 @@ class MQTT:
         self._mqtt_connected = False
 
     def _on_mqtt_message(self, client, userdata, msg):
+        self._logger.info('Topic: ', msg.topic)
+        self._logger.info('msg: ', msg.payload.decode("utf-8"))
         self.mqttRouter.router(msg.topic, json.loads(msg.payload.decode("utf-8")))
         if not client == self._mqtt:
             return
@@ -252,7 +267,7 @@ class MQTT:
 
             return ssl_context
         except Exception as e:
-            print("exception ssl_alpn()")
+            self._logger.info("exception ssl_alpn()")
             raise e
 
     def _get_alive_message(self, alive):

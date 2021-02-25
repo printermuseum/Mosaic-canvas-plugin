@@ -31,6 +31,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
     # STARTUPPLUGIN
     def on_after_startup(self):
+        self._logger.info('~~~~~~~~~~~~~HELLO WORLD~~~~~~~~~~~~~')
         self._logger.info("%s Plugin STARTED" % self._plugin_info)
         self.errors = CanvasErrors.CanvasErrors(self)
         self.canvas = Canvas.Canvas(self)
@@ -42,6 +43,11 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.canvas.checkForRegistrationAndVersion()
         self.mqtt = MQTT.MQTT(self)
         self.mqtt.mqtt_connect()
+        if "username" in self.canvas.hub_yaml["canvas-user"]:
+            print('username: ' + self.canvas.hub_yaml["canvas-user"]["username"])
+            self.canvas.updateUI("DisplayRegisteredUsers", self.canvas.hub_yaml[
+                "canvas-user"]["username"])
+
 
     #SHUTDOWNPLUGIN
     def on_shutdown(self):
@@ -119,6 +125,8 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
     # SIMPLEAPIPLUGIN POST, to handle commands listed in get_api_commands
     def on_api_command(self, command, payload):
+        self._logger.info('onapicommand: ' + 'command: ' + str(command) + ', payload: ' + str(
+            payload))
         try:
             if command == "addUser":
                 self.canvas.addUser(payload)
@@ -141,13 +149,17 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                     self.canvas.updateUI({"command": "importantUpdate", "data": "x.x.x"})
                 if self.canvas:
                     self.canvas.checkAWSConnection()
-                    if self.canvas.hub_registered:
-                        self.canvas.getRegisteredUsers()
-                    if self.canvas.hub_yaml["canvas-users"] and self.canvas.aws_connection:
-                        try:
-                            self.canvas.myShadow.getData()
-                        except:
-                            self._logger.info("Shadow Device not created yet")
+                    if "username" in self.canvas.hub_yaml["canvas-user"]:
+                        self._logger.info('username: ' + self.canvas.hub_yaml["canvas-user"]["username"])
+                        self.canvas.updateUI("DisplayRegisteredUsers", self.canvas.hub_yaml[
+                            "canvas-user"]["username"])
+                    # if self.canvas.hub_registered:
+                    #     self.canvas.getRegisteredUsers()
+                    # if self.canvas.hub_yaml["canvas-users"] and self.canvas.aws_connection:
+                    #     try:
+                    #         self.canvas.myShadow.getData()
+                    #     except:
+                    #         self._logger.info("Shadow Device not created yet")
             elif "Shutdown" in event:
                 if self.canvas.aws_connection:
                     self.canvas.myShadow.disconnect()
