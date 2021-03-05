@@ -25,7 +25,8 @@ class Router:
 
         self.hub_yaml = mqtt.hub_yaml
         self.device_id = ''
-        if "canvas-hub" in self.hub_yaml and "device" in self.hub_yaml["canvas-hub"]:
+        if "device" in  self.hub_yaml["canvas-hub"] and \
+                "id" in self.hub_yaml["canvas-hub"]["device"]:
             self.device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
         self._printer = plugin._printer
         self.count = 0
@@ -45,6 +46,7 @@ class Router:
         self._print_job_file_name = ''
         self._fan_state = 0
         self._print_job_status_name = ''
+        self._activeSetup = ''
         self._temps = {
             "tool0": {
                 "actual": 0,
@@ -71,22 +73,16 @@ class Router:
     def _broadcast_state(self):
         self._logger.info("broadcast state")
         time.sleep(5)
-        self._logger.info('_print_job_start_time: ', self._print_job_start_time)\
-        # print("printing start time: ", self._print_job_start_time)
-
-        # print("printing start time: ", self._print_job_start_time)
         while True:
 
-            print('~~~~~~~~~~~~~~~~~~~')
-            print("broadcasting state")
-            print('~~~~~~~~~~~~~~~~~~~')
+            print("sending broadcasting state")
 
             try:
                 get_temps = self._printer.get_current_temperatures()
                 if get_temps != {}:
-                    self._logger.info('temps: ', get_temps);
                     self._temps = get_temps
-
+                if "active-setup" in self.hub_yaml["canvas-user"]:
+                    self._activeSetup = self.hub_yaml["canvas-user"]["active-setup"]
             except KeyError:
                 self._logger.info('keyError')
 
@@ -105,14 +101,14 @@ class Router:
             try:
                 response_body = {
                 "simcoe": {
-                              "job": {
+                    "job": {
 
-                              },
-                              "data": {
-
-                              },
-                          },
-                          "palette": {},
+                    },
+                    "data": {
+                        "activeSetup": self._activeSetup
+                    },
+                },
+                "palette": {},
                 "printer": {
                     "data": {
                         "connected": connected_state,
@@ -218,13 +214,13 @@ class Router:
                         "command": "UserConnectedToHUB",
                         "data": self.hub_yaml["canvas-user"]
                     })
-                    self.plugin.canvas.updateUI({
-                        "command": "UserConnectedToHUB",
-                        "data": self.hub_yaml["canvas-user"]
-                    })
                 elif msg["type"] == "ACCOUNT_UNLINKED":
                     self.hub_yaml["canvas-user"] = msg["payload"]
                     self._updateYAMLInfo()
+                    self.plugin.canvas.updateUI({
+                        "command": "UserDeleted",
+                        "data": self.hub_yaml["canvas-user"]
+                    })
                 pass
         except ValueError as valError:
             self.errors.errorHandler(valError)
@@ -283,7 +279,7 @@ class Router:
 
                         },
                         "data": {
-
+                            "activeSetup": self._activeSetup
                         },
                     },
                     "palette": {},
@@ -489,17 +485,17 @@ class Router:
                     for device in devices:
                         if device.device_type == 'usb_device':
                             return_devices.append(device.device_node)
-                        response_status = 200
-                        response_body = {
-                            "response": return_devices
-                        }
+                    response_status = 200
+                    response_body = {
+                        "response": return_devices
+                    }
                     pass
                 elif method == 'post':
                     path = ''
                     drive = "Device"
                     if "path" in msg["payload"]["query"]:
                         response_body1 = {}
-                        response_status1 = 0
+                        response_status1 = 200
                         path = msg["payload"]["query"]["path"]
                         legs = path.split('/')
                         if legs[0] == '' and legs[len(legs) - 1] == '':
@@ -523,8 +519,6 @@ class Router:
                         response_body = response_body1
                         response_status = response_status1
 
-                    # todo check if new file name already exists
-                    # todo: determine drive to check
                     if "edit" in msg["payload"]["query"]:
                         path = msg["payload"]["query"]["edit"]["path"]
 
@@ -558,12 +552,12 @@ class Router:
                 port = None
                 baudrate = None
                 if not msg["payload"]["query"]["autoConnect"]:
-                    if msg["payload"]["query"]["baudrate"] != "auto":
-                        baudrate = int(msg["payload"]["query"]["baudrate"])
+                    if "baudrate" in msg["payload"]["query"]:
+                        if msg["payload"]["query"]["baudrate"] != "auto":
+                            baudrate = int(msg["payload"]["query"]["baudrate"])
                     if msg["payload"]["query"]["comPort"] != "auto":
                         port = msg["payload"]["query"]["comPort"]
                 self._printer.connect(port=port, baudrate=baudrate)
-                # todo: return
                 pass
             elif topic == '/printer/disconnect':
                 self._printer.disconnect()
@@ -574,6 +568,13 @@ class Router:
                 response_body = {
                     "response": connection_options["ports"]
                 }
+                pass
+            elif topic == '/update-active-setup':
+                setup_id = msg["payload"]["query"]["id"]
+                self.hub_yaml["canvas-user"]["active-setup"] = setup_id
+                self._activeSetup = setup_id
+
+                self._updateYAMLInfo()
             self._logger.info('Response Body:' + str(response_body))
             self._publishResponse(response_topic, req_msg_id, response_body, response_status)
         except ValueError as valError:

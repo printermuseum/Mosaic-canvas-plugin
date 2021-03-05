@@ -124,9 +124,13 @@ function CanvasViewModel(parameters) {
 
   self.addUser = () => {
     CanvasUI.loadingOverlay(true, 'addUser');
+    // const propertyName = self.userInput().includes("@") ? "email" : "username"
     const payload = {
       command: "addUser",
-      data: {},
+      data: {
+        // [propertyName]: self.userInput(),
+        // password: self.password(),
+      },
     };
     self.ajaxRequest(payload).always(value => {
       $(".add-user input").val("");
@@ -217,12 +221,14 @@ function CanvasViewModel(parameters) {
       switch (message.command) {
         case "DisplayRegisteredUsers":
           console.log('message', message);
-          self.users([message.data]);
+          self.users([{username: message.data}]);
           break;
         case "AWS":
           self.handleAWSConnection(message);
           break;
         case "UserConnectedToHUB":
+          // todo:
+          self.users(([{username: message.data.username}]))
           CanvasAlerts.userAddedSuccess(message.data.username);
           break;
         case "UserAlreadyExists":

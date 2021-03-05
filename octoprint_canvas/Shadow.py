@@ -98,7 +98,7 @@ class Shadow():
 
     def _handleUserListChanges(self, payload):
         self._logger.info("Handling user list delta")
-        current_yaml_users = list(self.canvas.hub_yaml["canvas-users"])  # for Python 2 & 3
+        current_yaml_users = list(self.canvas.hub_yaml["canvas-user"])  # for Python 2 & 3
         delta_users = payload["userIds"]
 
         # if contents are not the same, get new list of registered users

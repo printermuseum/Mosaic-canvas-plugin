@@ -44,9 +44,11 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.mqtt = MQTT.MQTT(self)
         self.mqtt.mqtt_connect()
         if "username" in self.canvas.hub_yaml["canvas-user"]:
-            print('username: ' + self.canvas.hub_yaml["canvas-user"]["username"])
-            self.canvas.updateUI("DisplayRegisteredUsers", self.canvas.hub_yaml[
-                "canvas-user"]["username"])
+            self._logger.info('username: ' + self.canvas.hub_yaml["canvas-user"]["username"])
+            self.canvas.updateUI({
+                "command": "DisplayRegisteredUsers",
+                "data": self.canvas.hub_yaml["canvas-user"]["username"],
+            })
 
 
     #SHUTDOWNPLUGIN
@@ -148,21 +150,24 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 if self.displayImportantUpdateAlert and self._settings.get(["importantUpdate"]):
                     self.canvas.updateUI({"command": "importantUpdate", "data": "x.x.x"})
                 if self.canvas:
-                    self.canvas.checkAWSConnection()
+                    # self.canvas.checkAWSConnection()
                     if "username" in self.canvas.hub_yaml["canvas-user"]:
                         self._logger.info('username: ' + self.canvas.hub_yaml["canvas-user"]["username"])
-                        self.canvas.updateUI("DisplayRegisteredUsers", self.canvas.hub_yaml[
-                            "canvas-user"]["username"])
-                    # if self.canvas.hub_registered:
-                    #     self.canvas.getRegisteredUsers()
-                    # if self.canvas.hub_yaml["canvas-users"] and self.canvas.aws_connection:
-                    #     try:
-                    #         self.canvas.myShadow.getData()
-                    #     except:
-                    #         self._logger.info("Shadow Device not created yet")
+                        self.canvas.updateUI({
+                            "command": "DisplayRegisteredUsers",
+                            "data": self.canvas.hub_yaml["canvas-user"]["username"],
+                        })
+            # if self.canvas.hub_registered:
+            #     self.canvas.getRegisteredUsers()
+            # if self.canvas.hub_yaml["canvas-users"] and self.canvas.aws_connection:
+            #     try:
+            #         self.canvas.myShadow.getData()
+            #     except:
+            #         self._logger.info("Shadow Device not created yet")
             elif "Shutdown" in event:
-                if self.canvas.aws_connection:
-                    self.canvas.myShadow.disconnect()
+                pass
+                # if self.canvas.aws_connection:
+                #     self.canvas.myShadow.disconnect()
         except Exception as e:
             self._logger.info(e)
 
@@ -188,16 +193,16 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             hub_yaml = self._loadYAMLFile(hub_file_path)
 
         # for compatibility with older hub zero, if the yaml file doesn't have a "canvas-users" key
-        if not "canvas-users" in hub_yaml and all(key in hub_yaml for key in ("canvas-hub", "versions")):
-            hub_yaml["canvas-users"] = {}
-            self._writeYAMLFile(hub_file_path, hub_yaml)
-            hub_yaml = self._loadYAMLFile(hub_file_path)
-
-        # if, for some reason, yaml file is still missing a property
-        if not all(key in hub_yaml for key in ("canvas-users", "canvas-hub", "versions")):
-            self._logger.info("Resetting YAML file to default")
-            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
-            hub_yaml = self._loadYAMLFile(hub_file_path)
+        # if not "canvas-users" in hub_yaml and all(key in hub_yaml for key in ("canvas-hub", "versions")):
+        #     hub_yaml["canvas-users"] = {}
+        #     self._writeYAMLFile(hub_file_path, hub_yaml)
+        #     hub_yaml = self._loadYAMLFile(hub_file_path)
+        #
+        # # if, for some reason, yaml file is still missing a property
+        # if not all(key in hub_yaml for key in ("canvas-users", "canvas-hub", "versions")):
+        #     self._logger.info("Resetting YAML file to default")
+        #     self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
+        #     hub_yaml = self._loadYAMLFile(hub_file_path)
 
         return hub_yaml
 

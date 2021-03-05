@@ -35,9 +35,7 @@ class MQTT:
         self.clean_session = ''
         self.health_topic = ''
         self.client_id = ''
-        self._logger.info('Starting MQTT')
         try:
-
             if "mqtt" in self.hub_yaml:
                 self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
                 self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
@@ -48,7 +46,7 @@ class MQTT:
             if "canvas-hub" in self.hub_yaml:
                 self.client_id = self.hub_yaml["canvas-hub"]["clientId"]
         except KeyError as keyError:
-            self._logger.info('keyError: ', keyError)
+            print('keyError: ', keyError)
         self.mqttRouter = MQTTRouter.Router(self, plugin)
 
     def _loadYAMLFile(self, yaml_file_path):
@@ -220,8 +218,8 @@ class MQTT:
         self._mqtt_connected = False
 
     def _on_mqtt_message(self, client, userdata, msg):
-        self._logger.info('Topic: ', msg.topic)
-        self._logger.info('msg: ', msg.payload.decode("utf-8"))
+        print('New MQTT Message: Topic: ', msg.topic)
+        print('New MQTT Message: msg: ', msg.payload.decode("utf-8"))
         self.mqttRouter.router(msg.topic, json.loads(msg.payload.decode("utf-8")))
         if not client == self._mqtt:
             return
