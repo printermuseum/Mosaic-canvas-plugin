@@ -34,6 +34,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self._logger.info('~~~~~~~~~~~~~HELLO WORLD~~~~~~~~~~~~~')
         self._logger.info("%s Plugin STARTED" % self._plugin_info)
         self.errors = CanvasErrors.CanvasErrors(self)
+
         self.canvas = Canvas.Canvas(self)
         self.canvas.checkForRuamelVersion()
         self.canvas.isHubS = self.canvas.determineHubVersion()
@@ -41,8 +42,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.canvas.checkIfRootCertExists()
         self.canvas.updatePluginVersions()
         self.canvas.checkForRegistrationAndVersion()
-        self.mqtt = MQTT.MQTT(self)
-        self.mqtt.mqtt_connect()
         if "username" in self.canvas.hub_yaml["canvas-user"]:
             self._logger.info('username: ' + self.canvas.hub_yaml["canvas-user"]["username"])
             self.canvas.updateUI({
@@ -193,16 +192,16 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             hub_yaml = self._loadYAMLFile(hub_file_path)
 
         # for compatibility with older hub zero, if the yaml file doesn't have a "canvas-users" key
-        # if not "canvas-users" in hub_yaml and all(key in hub_yaml for key in ("canvas-hub", "versions")):
-        #     hub_yaml["canvas-users"] = {}
-        #     self._writeYAMLFile(hub_file_path, hub_yaml)
-        #     hub_yaml = self._loadYAMLFile(hub_file_path)
-        #
-        # # if, for some reason, yaml file is still missing a property
-        # if not all(key in hub_yaml for key in ("canvas-users", "canvas-hub", "versions")):
-        #     self._logger.info("Resetting YAML file to default")
-        #     self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
-        #     hub_yaml = self._loadYAMLFile(hub_file_path)
+        if not "canvas-user" in hub_yaml and all(key in hub_yaml for key in ("canvas-hub", "versions")):
+            hub_yaml["canvas-user"] = {}
+            self._writeYAMLFile(hub_file_path, hub_yaml)
+            hub_yaml = self._loadYAMLFile(hub_file_path)
+
+        # if, for some reason, yaml file is still missing a property
+        if not all(key in hub_yaml for key in ("canvas-user", "canvas-hub", "versions")):
+            self._logger.info("Resetting YAML file to default")
+            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
+            hub_yaml = self._loadYAMLFile(hub_file_path)
 
         return hub_yaml
 

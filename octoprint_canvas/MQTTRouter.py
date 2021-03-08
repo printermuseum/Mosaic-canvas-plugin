@@ -31,7 +31,7 @@ class Router:
         self._printer = plugin._printer
         self.count = 0
         self.plugin = plugin
-        self.canvas = plugin.canvas
+        # self.canvas = plugin.canvas
         self.errors = plugin.errors
         self.mqtt = mqtt
         self._file_manager = plugin._file_manager
@@ -46,7 +46,7 @@ class Router:
         self._print_job_file_name = ''
         self._fan_state = 0
         self._print_job_status_name = ''
-        self._activeSetup = ''
+        self._activeSetupId = ''
         self._temps = {
             "tool0": {
                 "actual": 0,
@@ -72,19 +72,19 @@ class Router:
 
     def _broadcast_state(self):
         self._logger.info("broadcast state")
-        time.sleep(5)
+        time.sleep(15)
         while True:
 
-            print("sending broadcasting state")
+            self._logger.info("sending broadcasting state")
 
             try:
                 get_temps = self._printer.get_current_temperatures()
                 if get_temps != {}:
                     self._temps = get_temps
                 if "active-setup" in self.hub_yaml["canvas-user"]:
-                    self._activeSetup = self.hub_yaml["canvas-user"]["active-setup"]
-            except KeyError:
-                self._logger.info('keyError')
+                    self._activeSetupId = self.hub_yaml["canvas-user"]["active-setup"]["id"]
+            except KeyError as e:
+                self._logger.info('broadcast keyError' + str(e))
 
             connection = self._printer.get_current_connection()
             connected_state = True
@@ -105,7 +105,9 @@ class Router:
 
                     },
                     "data": {
-                        "activeSetup": self._activeSetup
+                        "activeSetup": {
+                            "id": self._activeSetupId
+                        }
                     },
                 },
                 "palette": {},
@@ -181,19 +183,20 @@ class Router:
             except KeyError as error:
                 self._logger.info('keyError: ' + str(error))
 
-            broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
-            response_msg = {
-                "header": {
-                    "originID": "simcoe",
-                    "msgID": datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
-                },
-                "payload": {
-                    "status": 200,
-                    "body": response_body,
-                },
-            }
-            self.mqtt.mqtt_publish(broadcast_state_topic, response_msg)
-            time.sleep(3)
+            if "mqtt" in self.hub_yaml:
+                broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
+                response_msg = {
+                    "header": {
+                        "originID": "simcoe",
+                        "msgID": datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
+                    },
+                    "payload": {
+                        "status": 200,
+                        "body": response_body,
+                    },
+                }
+                self.mqtt.mqtt_publish(broadcast_state_topic, response_msg)
+                time.sleep(15)
 
     def router(self, topic, msg):
         try:
@@ -279,7 +282,9 @@ class Router:
 
                         },
                         "data": {
-                            "activeSetup": self._activeSetup
+                            "activeSetup": {
+                                'id': self._activeSetupId
+                            }
                         },
                     },
                     "palette": {},
@@ -355,9 +360,13 @@ class Router:
 
                 pass
             elif topic == '/printer/move':
+                self._logger.info('moving print head')
+                self._logger.info('payload: ' + msg["payload"])
+                self._logger.info('initilize vars')
                 f, x, y, z, e = 1, 0, 0, 0, 0
                 if "f" in msg["payload"]["query"]:
                     f = msg["payload"]["query"]["f"] * 100
+                self._logger.info('setting feed rate: ' + str(f))
                 self._printer.feed_rate(f)
                 if "x" in msg["payload"]["query"]:
                     x = msg["payload"]["query"]["x"]
@@ -365,10 +374,13 @@ class Router:
                     y = msg["payload"]["query"]["y"]
                 if "z" in msg["payload"]["query"]:
                     z = msg["payload"]["query"]["z"]
+                self._logger.info('jogging printer: ' + str(x), ',' + str(y) + ',' + str(z))
                 self._printer.jog(axes={"x": x, "y": y, "z": z}, speed=20000, relative=True)
                 if "e" in msg["payload"]["query"]:
+                    self._logger.info('extruding/retracting: ' + str(e))
                     e = msg["payload"]["query"]["e"]
                 self._printer.extrude(e)
+                self._logger.info('done moving print head')
                 pass
             elif topic == '/printer/home':
                 axes = msg["payload"]["query"]["axes"]
@@ -571,9 +583,11 @@ class Router:
                 pass
             elif topic == '/update-active-setup':
                 setup_id = msg["payload"]["query"]["id"]
-                self.hub_yaml["canvas-user"]["active-setup"] = setup_id
-                self._activeSetup = setup_id
-
+                self.hub_yaml["canvas-user"]["active-setup"] = {}
+                self.hub_yaml["canvas-user"]["active-setup"]["id"] = setup_id.encode('ascii')
+                self._logger.info('activeSetup ' + str(self.hub_yaml["canvas-user"][
+                                                           "active-setup"]))
+                self._activeSetupId = self.hub_yaml["canvas-user"]["active-setup"]["id"]
                 self._updateYAMLInfo()
             self._logger.info('Response Body:' + str(response_body))
             self._publishResponse(response_topic, req_msg_id, response_body, response_status)

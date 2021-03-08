@@ -1,6 +1,8 @@
 import os
 import zipfile
 import json
+from random import randrange
+from . import MQTT
 import requests
 import time
 import socket
@@ -42,6 +44,10 @@ class Canvas():
         self.cert_path = self.path + "certificate.pem.crt"
         self.private_path = self.path + "private.pem.key"
         self.public_path = self.path + "public.pem.key"
+        self.mqtt = MQTT.MQTT(plugin)
+        if "mqtt" in self.hub_yaml and "broker" in self.hub_yaml["mqtt"] and "endpoint" in \
+                self.hub_yaml["mqtt"]["broker"]:
+            self.mqtt.mqtt_connect()
 
     ##############
     # PRIVATE
@@ -86,10 +92,11 @@ class Canvas():
         while not self.device_registered:
             self._logger.info("Device not previously registered")
             self._logger.info("Registering Device (HUB V3)")
+            self._logger.info('hubyaml: ', self.hub_yaml)
             if not "serial-number" in self.hub_yaml["canvas-hub"]:
                 self._logger.info("No serial-number found in hub yaml")
 
-                name = randrange(1000) + \
+                name = str(randrange(1000)) + \
                     yaml.load(self._settings.config_yaml)["server"]["secretKey"]
                 payload = {
                     "name": name,
@@ -166,6 +173,9 @@ class Canvas():
             self.device_registered = True
             self.hub_yaml["canvas-hub"].update(version=3)
             self._updateYAMLInfo()
+            self._logger.info('hub.yaml: ', str(self.hub_yaml["canvas-hub"]))
+            self._logger.info('calling mqtt_connect')
+            self.mqtt.mqtt_connect()
         else:
             self._logger.info("no refresh token from response")
 
