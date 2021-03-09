@@ -228,13 +228,17 @@ class MQTT:
         self._mqtt_connected = False
 
     def _on_mqtt_message(self, client, userdata, msg):
-        self._logger.info('new mqtt message')
-        self._logger.info('msg' + type(msg))
-        self._logger.info('msg.payload' + type(msg.payload))
-        # print('New MQTT Message: Topic: ', msg.topic.decode("utf-8"))
-        # print('New MQTT Message: msg: ', msg.payload.decode("utf-8"))
-        # self._logger.info('New MQTT Message: Topic: ', str(msg.topic.decode("utf-8")))
-        # self._logger.info('New MQTT Message: msg: ', str(msg.payload.decode("utf-8")))
+        try:
+            self._logger.info('new mqtt message')
+            self._logger.info('msg',  type(msg))
+            self._logger.info('msg.payload', type(msg.payload))
+            print('New MQTT Message: Topic: ', msg.topic.decode("utf-8"))
+            print('New MQTT Message: msg: ', msg.payload.decode("utf-8"))
+            self._logger.info('New MQTT Message: Topic: ', str(msg.topic.decode("utf-8")))
+            self._logger.info('New MQTT Message: msg: ', str(msg.payload.decode("utf-8")))
+        except e:
+             self._logger.error('error logging mqtt message: ', e)
+
         self.mqttRouter.router(msg.topic, json.loads(msg.payload.decode("utf-8")))
         if not client == self._mqtt:
             return

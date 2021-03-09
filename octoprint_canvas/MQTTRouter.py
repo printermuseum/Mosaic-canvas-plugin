@@ -72,7 +72,7 @@ class Router:
 
     def _broadcast_state(self):
         self._logger.info("broadcast state")
-        time.sleep(15)
+        time.sleep(5)
         while True:
 
             self._logger.info("sending broadcasting state")
@@ -196,7 +196,7 @@ class Router:
                     },
                 }
                 self.mqtt.mqtt_publish(broadcast_state_topic, response_msg)
-                time.sleep(15)
+                time.sleep(5)
 
     def router(self, topic, msg):
         try:
