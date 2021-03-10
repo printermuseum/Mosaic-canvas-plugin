@@ -65,6 +65,7 @@ class MQTT:
         self._writeYAMLFile(test_data_path, self.hub_yaml)
 
     def mqtt_connect(self):
+
         if self.broker_endpoint is None:
             self._logger.warn("Broker URL is None, can't connect to broker")
             return
@@ -72,6 +73,7 @@ class MQTT:
         if self._mqtt is None:
             try:
                 if "mqtt" in self.hub_yaml:
+                    self._logger.info("mqtt found in hub_yaml")
                     self._logger.info('hub.yaml2: ', str(self.hub_yaml))
                     self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
                     self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
@@ -79,7 +81,8 @@ class MQTT:
                     self.clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
                     self.health_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["healthTopic"]
 
-                if "canvas-hub" in self.hub_yaml:
+                if "canvas-hub" in self.hub_yaml and "clientId" in self.hub_yaml["canvas-hub"]:
+                    self._logger.info("clientId found in hub_yaml")
                     self.client_id = self.hub_yaml["canvas-hub"]["clientId"]
                 self._mqtt = mqtt.Client(client_id=self.client_id, clean_session=self.clean_session)
                 self._mqtt.tls_set_context(context=self._ssl_alpn())
@@ -230,16 +233,20 @@ class MQTT:
     def _on_mqtt_message(self, client, userdata, msg):
         try:
             self._logger.info('new mqtt message')
-            self._logger.info('msg',  type(msg))
-            self._logger.info('msg.payload', type(msg.payload))
-            print('New MQTT Message: Topic: ', msg.topic.decode("utf-8"))
-            print('New MQTT Message: msg: ', msg.payload.decode("utf-8"))
-            self._logger.info('New MQTT Message: Topic: ', str(msg.topic.decode("utf-8")))
-            self._logger.info('New MQTT Message: msg: ', str(msg.payload.decode("utf-8")))
+            #             self._logger.info('--------------------')
+            #             self._logger.info(msg)
+            #             self._logger.info(type(msg))
+
+            # self._logger.info('msg.payload', type(msg.payload))
+            # print('New MQTT Message: Topic: ', msg.topic.decode("utf-8"))
+            # print('New MQTT Message: msg: ', msg.payload.decode("utf-8"))
+            #             self._logger.info('New MQTT Message: Topic: ', msg.topic)
+            #             self._logger.info('New MQTT Message: payload: ', msg.payload)
+            # self._logger.info('New MQTT Message: Topic: ', type(msg))
         except e:
              self._logger.error('error logging mqtt message: ', e)
 
-        self.mqttRouter.router(msg.topic, json.loads(msg.payload.decode("utf-8")))
+        self.mqttRouter.router(msg.topic, json.loads(msg.payload))
         if not client == self._mqtt:
             return
 

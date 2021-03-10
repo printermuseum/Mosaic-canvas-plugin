@@ -39,14 +39,15 @@ class Canvas():
         self.hub_yaml = plugin.loadHubData()
         self.isHubS = False
         self.registerThread = None
+        self.plugin = plugin
         self.device_registered = False
         self.path = os.path.expanduser('~') + "/.mosaicdata/"
         self.cert_path = self.path + "certificate.pem.crt"
         self.private_path = self.path + "private.pem.key"
         self.public_path = self.path + "public.pem.key"
-        self.mqtt = MQTT.MQTT(plugin)
         if "mqtt" in self.hub_yaml and "broker" in self.hub_yaml["mqtt"] and "endpoint" in \
                 self.hub_yaml["mqtt"]["broker"]:
+            self.mqtt = MQTT.MQTT(plugin)
             self.mqtt.mqtt_connect()
 
     ##############
@@ -173,7 +174,9 @@ class Canvas():
             self.device_registered = True
             self.hub_yaml["canvas-hub"].update(version=3)
             self._updateYAMLInfo()
+
             self._logger.info('hub.yaml: ', str(self.hub_yaml["canvas-hub"]))
+            self.mqtt = MQTT.MQTT(self.plugin)
             self._logger.info('calling mqtt_connect')
             self.mqtt.mqtt_connect()
         else:

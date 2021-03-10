@@ -8,6 +8,8 @@ import time
 import requests
 import zipfile
 import io
+import yaml
+import json
 
 cgitb.enable(format='text')
 
@@ -74,9 +76,7 @@ class Router:
         self._logger.info("broadcast state")
         time.sleep(5)
         while True:
-
             self._logger.info("sending broadcasting state")
-
             try:
                 get_temps = self._printer.get_current_temperatures()
                 if get_temps != {}:
@@ -247,6 +247,17 @@ class Router:
 
     def _requestRouter(self, topic, msg):
         try:
+
+            self._logger.info('topic: ', topic)
+            self._logger.info('msg: ', msg)
+            msg = json.loads(msg)
+            self._logger.info('header', msg['header'])
+            self._logger.info('payload', msg['payload'])
+            self._logger.info('z', a['payload']['query']['z'])
+            self._logger.info('--------------------')
+        except Exception as e:
+            self._logger.error(e)
+        try:
             req_origin_id = msg["header"]["originID"]
             device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
             response_topic = 'canvas-development/devices/' + device_id + '/' + req_origin_id + '/response' + topic
@@ -361,7 +372,7 @@ class Router:
                 pass
             elif topic == '/printer/move':
                 self._logger.info('moving print head')
-                self._logger.info('payload: ' + msg["payload"])
+                self._logger.info('payload: ', msg["payload"])
                 self._logger.info('initilize vars')
                 f, x, y, z, e = 1, 0, 0, 0, 0
                 if "f" in msg["payload"]["query"]:
@@ -374,7 +385,7 @@ class Router:
                     y = msg["payload"]["query"]["y"]
                 if "z" in msg["payload"]["query"]:
                     z = msg["payload"]["query"]["z"]
-                self._logger.info('jogging printer: ' + str(x), ',' + str(y) + ',' + str(z))
+#                 self._logger.info('jogging printer: ' + str(x), ',' + str(y) + ',' + str(z))
                 self._printer.jog(axes={"x": x, "y": y, "z": z}, speed=20000, relative=True)
                 if "e" in msg["payload"]["query"]:
                     self._logger.info('extruding/retracting: ' + str(e))
