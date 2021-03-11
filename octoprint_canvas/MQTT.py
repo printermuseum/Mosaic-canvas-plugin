@@ -233,7 +233,10 @@ class MQTT:
     def _on_mqtt_message(self, client, userdata, msg):
         try:
             self._logger.info('new mqtt message')
-            #             self._logger.info('--------------------')
+            self._logger.info("Received message '" + str(msg.payload) + "' on topic '"
+                    + msg.topic + "' with QoS " + str(msg.qos))
+            #             self._logger.info('msg.payload: ', str(msg.payload))
+
             #             self._logger.info(msg)
             #             self._logger.info(type(msg))
 
@@ -243,10 +246,10 @@ class MQTT:
             #             self._logger.info('New MQTT Message: Topic: ', msg.topic)
             #             self._logger.info('New MQTT Message: payload: ', msg.payload)
             # self._logger.info('New MQTT Message: Topic: ', type(msg))
-        except e:
+        except TypeError as e:
              self._logger.error('error logging mqtt message: ', e)
 
-        self.mqttRouter.router(msg.topic, json.loads(msg.payload))
+        self.mqttRouter.router(msg.topic, json.loads(str(msg.payload)))
         if not client == self._mqtt:
             return
 

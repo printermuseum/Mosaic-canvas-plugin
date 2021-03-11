@@ -247,13 +247,10 @@ class Router:
 
     def _requestRouter(self, topic, msg):
         try:
-
-            self._logger.info('topic: ', topic)
-            self._logger.info('msg: ', msg)
-            msg = json.loads(msg)
-            self._logger.info('header', msg['header'])
-            self._logger.info('payload', msg['payload'])
-            self._logger.info('z', a['payload']['query']['z'])
+            self._logger.info('--------------------')
+            print('topic: '+ topic)
+            print('payload["payload"]: ', msg['payload'])
+#             print('payload["payload"]["query"]["z"]: ', msg['payload']["query"]["z"])
             self._logger.info('--------------------')
         except Exception as e:
             self._logger.error(e)
@@ -372,19 +369,21 @@ class Router:
                 pass
             elif topic == '/printer/move':
                 self._logger.info('moving print head')
-                self._logger.info('payload: ', msg["payload"])
+                print('payload: ', msg["payload"])
                 self._logger.info('initilize vars')
-                f, x, y, z, e = 1, 0, 0, 0, 0
+                f, x, y, z, e = 51, 0, 0, 0, 0
                 if "f" in msg["payload"]["query"]:
                     f = msg["payload"]["query"]["f"] * 100
                 self._logger.info('setting feed rate: ' + str(f))
                 self._printer.feed_rate(f)
+                self._logger.info('done setting feed rate')
                 if "x" in msg["payload"]["query"]:
                     x = msg["payload"]["query"]["x"]
                 if "y" in msg["payload"]["query"]:
                     y = msg["payload"]["query"]["y"]
                 if "z" in msg["payload"]["query"]:
                     z = msg["payload"]["query"]["z"]
+                self._logger.info('starting jog')
 #                 self._logger.info('jogging printer: ' + str(x), ',' + str(y) + ',' + str(z))
                 self._printer.jog(axes={"x": x, "y": y, "z": z}, speed=20000, relative=True)
                 if "e" in msg["payload"]["query"]:
