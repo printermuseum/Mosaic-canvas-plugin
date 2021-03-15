@@ -13,6 +13,7 @@ from io import BytesIO, open  # for Python 2 & 3
 from future.utils import listvalues, lmap  # for Python 2 & 3
 from . import constants
 from . import Shadow
+from . import PaletteComm
 import jwt
 try:
     from ruamel.yaml import YAML
@@ -27,7 +28,7 @@ if os.path.abspath(".") is "/":
 load_dotenv(env_path)
 BASE_URL_API = os.getenv("DEV_BASE_URL_API", "api-dev.canvas3d.co/")
 
-class Canvas():
+class Canvas:
     def __init__(self, plugin):
         self._logger = plugin._logger
         self._plugin_manager = plugin._plugin_manager
@@ -45,6 +46,7 @@ class Canvas():
         self.cert_path = self.path + "certificate.pem.crt"
         self.private_path = self.path + "private.pem.key"
         self.public_path = self.path + "public.pem.key"
+        self.palette_comm = PaletteComm.PaletteComm(plugin)
         if "mqtt" in self.hub_yaml and "broker" in self.hub_yaml["mqtt"] and "endpoint" in \
                 self.hub_yaml["mqtt"]["broker"]:
             self.mqtt = MQTT.MQTT(plugin)
@@ -205,36 +207,6 @@ class Canvas():
                 self._logger.info(e)
                 time.sleep(30)
 
-    # def _verifyUserInYAML(self, data):
-    #     registeredUsers = self.hub_yaml["canvas-users"]
-    #     if data["id"] not in registeredUsers:
-    #         self._logger.info("User is not registered to HUB yet.")
-    #         self._registerUserToHub(data)
-    #     else:
-    #         self.updateUI({"command": "UserAlreadyExists", "data": data})
-    #         raise Exception(constants.USER_ALREADY_LINKED)
-
-    # def _registerUserToHub(self, data):
-    #     hub_id = self.hub_yaml["canvas-hub"]["id"]  # todo: remove canvas-hub['id'] and use device['id']
-    #     url = "https://" + BASE_URL_API + "hubs/" + hub_id + "/register"  # todo: use new linking deviced api endpoint
-    #     headers = self._getAuthorizationHeader()
-    #     payload = {"userToken": data["token"]}
-    #     try:
-    #         response = requests.post(url, json=payload, headers=headers)
-    #         response_body = response.json()
-    #         if response.status_code >= 400:
-    #             self._logger.info(response_body)
-    #         else:
-    #             if "token" in data:
-    #                 del data["token"]
-    #             self.hub_yaml["canvas-users"][data["id"]] = data
-    #             self._updateYAMLInfo()
-    #             self._updateUsersOnUI()
-    #             if not self.aws_connection:
-    #                 self._makeShadowDeviceClient()
-    #             self.updateUI({"command": "UserConnectedToHUB", "data": data})
-    #     except requests.exceptions.RequestException as e:
-    #         raise Exception(e)
 
     def _updateUsersOnUI(self):
         # make a list of usernames
@@ -291,39 +263,6 @@ class Canvas():
         zip_file.extractall(watched_path)
         zip_file.close()
 
-    # def _upgradeToV2(self):
-    #     self._logger.info("UPGRADING TO AMARANTH V2")
-    #     payload = {}
-    #
-    #     if "serial-number" in self.hub_yaml["canvas-hub"]:
-    #         serialNumber = self.hub_yaml["canvas-hub"]["serial-number"]
-    #         payload = {
-    #             "hostname": serialNumber + "-canvas-hub.local/",
-    #             "serialNumber": serialNumber
-    #         }
-    #         self._logger.info("Serial Number Found: %s" % serialNumber)
-    #
-    #     hostname = self._getHostname()
-    #     if hostname:
-    #         payload["hostname"] = hostname
-    #
-    #     self._logger.info(json.dumps(payload))
-    #
-    #     hub_id = self.hub_yaml["canvas-hub"]["hub"]["id"]
-    #     url = "https://" + BASE_URL_API + "hubs/" + hub_id + "/upgrade"
-    #     headers = self._getAuthorizationHeader()
-    #     try:
-    #         response = requests.post(url, json=payload, headers=headers)
-    #         response_body = response.json()
-    #         if response.get("status") >= 400:
-    #             self._logger.info(response_body)
-    #         else:
-    #             self._saveRegistrationResponse(response_body)
-    #             if not self.aws_connection and self.hub_yaml["canvas-users"]:
-    #                 self._makeShadowDeviceClient()
-    #     except requests.exceptions.RequestException as e:
-    #         self._logger.info(e)
-
     def _getHostname(self):
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -356,11 +295,6 @@ class Canvas():
                     del self.hub_yaml["canvas-hub"]["hostname"]
         except requests.exceptions.RequestException as e:
             self._logger.info(e)
-
-    # def _makeShadowDeviceClient(self):
-    #     self._logger.info("Connecting Hub to CANVAS...")
-    #     self.myShadow = Shadow.Shadow(self)
-    #     self.myShadow.connect()
 
     ##############
     # PUBLIC
@@ -443,38 +377,6 @@ class Canvas():
                 return True
         return False
 
-    # 2. UI FUNCTIONS
-    # def getRegisteredUsers(self):
-    #     hub_id = self.hub_yaml["canvas-hub"]["id"]
-    #     url = "https://" + BASE_URL_API + "hubs/" + hub_id + "/users"
-    #     headers = self._getAuthorizationHeader()
-    #     try:
-    #         response = requests.get(url, headers=headers)
-    #         response_body = response.json()
-    #         if "users" in response_body:
-    #             self._logger.info("Got list of registered users.")
-    #             users = response_body["users"]
-    #             updated_users = {}
-    #             for user in users:
-    #                 updated_users[user["id"]] = user
-    #             self.hub_yaml["canvas-users"] = updated_users
-    #             self._updateYAMLInfo()
-    #             # if there are no linked users, disconnect shadow client
-    #             if not self.hub_yaml["canvas-users"] and self.aws_connection:
-    #                 self.myShadow.disconnect()
-    #         else:
-    #             self._logger.info("Could not get updated list of registered users.")
-    #         self._updateUsersOnUI()
-    #     except requests.exceptions.RequestException as e:
-    #         self._logger.info(e)
-    #
-    # def checkAWSConnection(self):
-    #     if self.aws_connection:
-    #         self.updateUI({"command": "AWS", "data": True})
-    #     else:
-    #         reason = "server" if self.hub_yaml["canvas-users"] else "account"
-    #         self.updateUI({"command": "AWS", "data": False, "reason": reason})
-
     # 3. USER FUNCTIONS
     def addUser(self, loginInfo):
         if self.device_registered:
@@ -503,14 +405,6 @@ class Canvas():
         self._logger.info("Changing Important Update Settings")
         self._settings.set(["importantUpdate"], condition, force=True)
         self._logger.info(self._settings.get(["importantUpdate"]))
-
-    # 4. HELPER FUNCTIONS
-    # def removeUserFromYAML(self, user_id):
-    #     username = self.hub_yaml["canvas-users"][user_id]["username"]
-    #     del self.hub_yaml["canvas-users"][user_id]
-    #     self._updateYAMLInfo()
-    #     self._updateUsersOnUI()
-    #     self.updateUI({"command": "UserDeleted", "data": username})
 
     def updateUI(self, data, displayLog=True):
         if displayLog:

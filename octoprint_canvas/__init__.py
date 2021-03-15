@@ -26,15 +26,11 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                    octoprint.plugin.ShutdownPlugin,
                    octoprint.plugin.SimpleApiPlugin,
                    octoprint.plugin.EventHandlerPlugin,
-                   octoprint.plugin.SettingsPlugin
-                   ):
+                   octoprint.plugin.SettingsPlugin):
 
     # STARTUPPLUGIN
     def on_after_startup(self):
-        self._logger.info('~~~~~~~~~~~~~HELLO WORLD~~~~~~~~~~~~~')
-        self._logger.info("%s Plugin STARTED" % self._plugin_info)
         self.errors = CanvasErrors.CanvasErrors(self)
-
         self.canvas = Canvas.Canvas(self)
         self.canvas.checkForRuamelVersion()
         self.canvas.isHubS = self.canvas.determineHubVersion()

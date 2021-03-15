@@ -41,6 +41,7 @@ class Router:
         self._logger = plugin._logger
         self._startBroadcastStateThread()
         self._print_job_start_time = ''
+        self._print_job_start_timestamp = 0
         self._print_job_file_path = ''
         self._print_job_file_size = ''
         self._print_job_file_modified = ''
@@ -49,6 +50,8 @@ class Router:
         self._fan_state = 0
         self._print_job_status_name = ''
         self._activeSetupId = ''
+        self._estimated_print_time = ''
+        self._filament_length = ''
         self._temps = {
             "tool0": {
                 "actual": 0,
@@ -77,6 +80,20 @@ class Router:
         time.sleep(5)
         while True:
             self._logger.info("sending broadcasting state")
+            job_time = 0
+            time_remaining = ''
+            try:
+                if self._print_job_start_timestamp != 0:
+                    job_time = (time.time() - self._print_job_start_timestamp)
+                job = self._printer.get_current_job()
+                if "estimatedPrintTime" in job:
+                    self._estimated_print_time = job['estimatedPrintTime']
+                    time_remaining = self._estimated_print_time - job_time
+                if "filament" in job:
+                    self._filament_length = job['filament']['tool0']['length']
+            except Exception as e:
+                pass
+                # self._logger.error('error:', e)
             try:
                 get_temps = self._printer.get_current_temperatures()
                 if get_temps != {}:
@@ -87,7 +104,7 @@ class Router:
                 self._logger.info('broadcast keyError' + str(e))
 
             connection = self._printer.get_current_connection()
-            connected_state = True
+            connected_state = False
             if connection[0] == 'Closed':
                 connected_state = False
             if connection[0] == 'Cancelling':
@@ -96,6 +113,8 @@ class Router:
                 self._print_job_status_name = 'pausing'
             if connection[0] == 'Paused':
                 self._print_job_status_name = 'paused'
+            if connection[0] == 'Operational':
+                self._print_job_status_name = True
             # else:
             #     self._print_job_status_name = ''
             try:
@@ -150,7 +169,7 @@ class Router:
                         "name": self._print_job_file_name,
                         "progress": 0,
                         "time": {
-                            "start": "",
+                            "start": self._print_job_start_time,
                             "finish": ""
                         },
                         "status": {
@@ -165,11 +184,11 @@ class Router:
                             }
                         },
                         "data": {
-                            "time": 8811,
-                            "timeRemaining": 12345,
+                            "time": self._estimated_print_time,
+                            "timeRemaining": time_remaining,
                             "filament": {
-                                "length": 810,
-                                "volume": 5.36,
+                                "length": self._filament_length,
+                                "volume": 0,
                             },
                             "file": {
                                 "path": self._print_job_file_path,
@@ -180,7 +199,7 @@ class Router:
                     },
                 }
             }
-            except KeyError as error:
+            except Exception as error:
                 self._logger.info('keyError: ' + str(error))
 
             if "mqtt" in self.hub_yaml:
@@ -440,6 +459,7 @@ class Router:
                 self._printer.select_file(local_path, sd=False, printAfterSelect=True)
 
                 self._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
+                self._print_job_start_timestamp = time.time()
                 self._print_job_file_path = path
                 self._print_job_file_size = os.path.getsize(local_path)
                 timestamp = os.path.getmtime(local_path)
