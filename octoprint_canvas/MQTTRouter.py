@@ -68,8 +68,6 @@ class Router:
             }
         }
 
-
-
     def _startBroadcastStateThread(self):
         if self._broadcastStateThread is None:
             self._broadcastStateThread = threading.Thread(target=self._broadcast_state)
@@ -77,49 +75,64 @@ class Router:
             self._broadcastStateThread.start()
 
     def _broadcast_state(self):
-        self._logger.info("broadcast state")
         time.sleep(5)
         while True:
-            self._logger.info("sending broadcasting state")
-            job_time = 0
-            time_remaining = ''
-            try:
-                if self._print_job_start_timestamp != 0:
-                    job_time = (time.time() - self._print_job_start_timestamp)
-                job = self._printer.get_current_job()
-                if "estimatedPrintTime" in job:
-                    self._estimated_print_time = job['estimatedPrintTime']
-                    time_remaining = self._estimated_print_time - job_time
-                if "filament" in job:
-                    self._filament_length = job['filament']['tool0']['length']
-            except Exception as e:
-                pass
-                # self._logger.error('error:', e)
-            try:
-                get_temps = self._printer.get_current_temperatures()
-                if get_temps != {}:
-                    self._temps = get_temps
-                if "active-setup" in self.hub_yaml["canvas-user"]:
-                    self._activeSetupId = self.hub_yaml["canvas-user"]["active-setup"]["id"]
-            except KeyError as e:
-                self._logger.info('broadcast keyError' + str(e))
+            self._logger.info("broadcast state")
+            state = self._get_state()
+            if "mqtt" in self.hub_yaml:
+                broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
+            response_msg = {
+                "header": {
+                    "originID": "simcoe",
+                    "msgID": datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
+                },
+                "payload": {
+                    "status": 200,
+                    "body": state,
+                },
+            }
+            self.mqtt.mqtt_publish(broadcast_state_topic, response_msg)
+            time.sleep(5)
 
-            connection = self._printer.get_current_connection()
-            connected_state = True
-            if connection[0] == 'Closed':
-                connected_state = False
-            if connection[0] == 'Cancelling':
-                self._print_job_status_name = 'cancelling'
-            elif connection[0] == 'Pausing':
-                self._print_job_status_name = 'pausing'
-            if connection[0] == 'Paused':
-                self._print_job_status_name = 'paused'
-            if connection[0] == 'Operational':
-                self._print_job_status_name = True
-            # else:
-            #     self._print_job_status_name = ''
-            try:
-                response_body = {
+    def _get_state(self):
+        job_time = 0
+        time_remaining = ''
+        try:
+            if self._print_job_start_timestamp != 0:
+                job_time = (time.time() - self._print_job_start_timestamp)
+            job = self._printer.get_current_job()
+            if "estimatedPrintTime" in job:
+                self._estimated_print_time = job['estimatedPrintTime']
+                time_remaining = self._estimated_print_time - job_time
+            if "filament" in job:
+                self._filament_length = job['filament']['tool0']['length']
+        except Exception as e:
+            pass
+        try:
+            get_temps = self._printer.get_current_temperatures()
+            if get_temps != {}:
+                self._temps = get_temps
+            if "active-setup" in self.hub_yaml["canvas-user"]:
+                self._activeSetupId = self.hub_yaml["canvas-user"]["active-setup"]["id"]
+        except KeyError as e:
+            self._logger.info('broadcast keyError' + str(e))
+
+        connection = self._printer.get_current_connection()
+        connected_state = True
+        if connection[0] == 'Closed':
+            connected_state = False
+        if connection[0] == 'Cancelling':
+            self._print_job_status_name = 'cancelling'
+        elif connection[0] == 'Pausing':
+            self._print_job_status_name = 'pausing'
+        if connection[0] == 'Paused':
+            self._print_job_status_name = 'paused'
+        if connection[0] == 'Operational':
+            self._print_job_status_name = True
+        # else:
+        #     self._print_job_status_name = ''
+        try:
+            return {
                 "simcoe": {
                     "job": {
 
@@ -204,23 +217,8 @@ class Router:
                     },
                 }
             }
-            except Exception as error:
-                self._logger.info('keyError: ' + str(error))
-
-            if "mqtt" in self.hub_yaml:
-                broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
-                response_msg = {
-                    "header": {
-                        "originID": "simcoe",
-                        "msgID": datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
-                    },
-                    "payload": {
-                        "status": 200,
-                        "body": response_body,
-                    },
-                }
-                self.mqtt.mqtt_publish(broadcast_state_topic, response_msg)
-                time.sleep(5)
+        except Exception as error:
+            self._logger.info('keyError: ' + str(error))
 
     def router(self, topic, msg):
         try:
@@ -253,7 +251,6 @@ class Router:
             self.errors.errorHandler(valError)
             pass
 
-
     def _writeYAMLFile(self, yaml_file_path, data):
         yaml_file = open(yaml_file_path, "w")
         yaml.dump(data, yaml_file)
@@ -271,14 +268,6 @@ class Router:
 
     def _requestRouter(self, topic, msg):
         try:
-            self._logger.info('--------------------')
-            print('topic: '+ topic)
-            print('payload["payload"]: ', msg['payload'])
-#             print('payload["payload"]["query"]["z"]: ', msg['payload']["query"]["z"])
-            self._logger.info('--------------------')
-        except Exception as e:
-            self._logger.error(e)
-        try:
             req_origin_id = msg["header"]["originID"]
             device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
             response_topic = 'canvas-development/devices/' + device_id + '/' + req_origin_id + '/response' + topic
@@ -288,133 +277,25 @@ class Router:
                 "response": "No Content"
             }
             if topic == '/state':
-                response_status = 200
-
-                get_temps = self._printer.get_current_temperatures()
-                if get_temps != {}:
-                    self._temps = get_temps
-                connection = self._printer.get_current_connection()
-                self._logger.info('----------: ' + connection[0])
-                connectedState = True
-                if connection[0] == 'Closed':
-                    connectedState = False
-                if connection[0] == 'Cancelling':
-                    self._print_job_status_name = 'cancelling'
-                elif connection[0] == 'Pausing':
-                    self._print_job_status_name = 'pausing'
-                if connection[0] == 'Paused':
-                    self._print_job_status_name = 'paused'
-                # else:
-                #     self._print_job_status_name = ''
-
-                self._logger.info('get state: ' + self._print_job_file_name)
-                response_body = {
-                    "simcoe": {
-                        "job": {
-
-                        },
-                        "data": {
-                            "activeSetup": {
-                                'id': self._activeSetupId
-                            }
-                        },
-                    },
-                    "palette": {},
-                    "printer": {
-                        "job": {
-                            "name": self._print_job_file_name,
-                            "progress": 0,
-                            "time": {
-                                "start": self._print_job_start_time,
-                                "finish": ""
-                            },
-                            "status": {
-                                "name": self._print_job_status_name,
-                                "progress": 0,
-                                "data": {
-
-                                },
-                                "finished": False,
-                                "status": {
-
-                                }
-                            },
-                            "data": {
-                                "time": 8811,
-                                "timeRemaining": 12345,
-                                "filament": {
-                                    "length": 810,
-                                    "volume": 5.36,
-                                },
-                                "file": {
-                                    "path": self._print_job_file_path,
-                                    "size": self._print_job_file_size,
-                                    "date": self._print_job_file_modified,
-                                },
-                            },
-                        },
-                        "data": {
-                            "connected": connectedState,
-                            "serial": {
-                                "port": connection[1],
-                                "baud": connection[2],
-                            },
-                            "temperature": {
-                                "nozzle": [
-                                    {
-                                        "actual": self._temps["tool0"]["actual"],
-                                        "target": self._temps["tool0"]["target"],
-                                    },
-                                ],
-                                "bed": {
-                                    "actual": self._temps["bed"]["actual"],
-                                    "target": self._temps["bed"]["target"],
-                                },
-                                "chamber": {
-                                    "actual": self._temps["chamber"]["actual"],
-                                    "target": self._temps["chamber"]["target"],
-                                },
-                            },
-                            "position": [
-                                {
-                                    "x": 25.2,
-                                    "y": 18.8,
-                                    "z": 10.2,
-                                    "e": 0.1,
-                                    "f": 1,
-                                },
-                            ],
-                            "fan": self._fan_state,
-                            "motor": self._motor_state,
-                        },
-                    }
-                }
-
+                response_body = self._get_state()
                 pass
             elif topic == '/printer/move':
-                self._logger.info('moving print head')
                 print('payload: ', msg["payload"])
-                self._logger.info('initilize vars')
                 f, x, y, z, e = 51, 0, 0, 0, 0
                 if "f" in msg["payload"]["query"]:
                     f = msg["payload"]["query"]["f"] * 100
-                self._logger.info('setting feed rate: ' + str(f))
                 self._printer.feed_rate(f)
-                self._logger.info('done setting feed rate')
                 if "x" in msg["payload"]["query"]:
                     x = msg["payload"]["query"]["x"]
                 if "y" in msg["payload"]["query"]:
                     y = msg["payload"]["query"]["y"]
                 if "z" in msg["payload"]["query"]:
                     z = msg["payload"]["query"]["z"]
-                self._logger.info('starting jog')
-#                 self._logger.info('jogging printer: ' + str(x), ',' + str(y) + ',' + str(z))
                 self._printer.jog(axes={"x": x, "y": y, "z": z}, speed=20000, relative=True)
                 if "e" in msg["payload"]["query"]:
                     self._logger.info('extruding/retracting: ' + str(e))
                     e = msg["payload"]["query"]["e"]
                 self._printer.extrude(e)
-                self._logger.info('done moving print head')
                 pass
             elif topic == '/printer/home':
                 axes = msg["payload"]["query"]["axes"]
@@ -604,7 +485,6 @@ class Router:
             elif topic == '/palette/connect':
                 print('palette connect')
                 self.plugin.canvas.palette_comm.send_message('connect')
-
             elif topic == '/printer/disconnect':
                 self._printer.disconnect()
                 pass
