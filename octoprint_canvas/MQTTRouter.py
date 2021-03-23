@@ -1,6 +1,6 @@
 import os
 import cgitb
-import pyudev
+# import pyudev
 # import asyncio
 import datetime
 import threading
@@ -52,6 +52,7 @@ class Router:
         self._activeSetupId = ''
         self._estimated_print_time = ''
         self._filament_length = ''
+        self.palette_connected = False
         self._temps = {
             "tool0": {
                 "actual": 0,
@@ -104,7 +105,7 @@ class Router:
                 self._logger.info('broadcast keyError' + str(e))
 
             connection = self._printer.get_current_connection()
-            connected_state = False
+            connected_state = True
             if connection[0] == 'Closed':
                 connected_state = False
             if connection[0] == 'Cancelling':
@@ -129,7 +130,11 @@ class Router:
                         }
                     },
                 },
-                "palette": {},
+                "palette": {
+                    "data": {
+                        "connected": self.palette_connected
+                    }
+                },
                 "printer": {
                     "data": {
                         "connected": connected_state,
@@ -519,14 +524,8 @@ class Router:
                         }
                     pass
                 elif method == 'get':
-                    pyudev.Context()
-                    ctx = pyudev.Context()
-                    devices = list(ctx.list_devices(subsystem='usb'))
                     return_devices = ["/"]
-                    self._logger.info('devices: ', devices)
-                    for device in devices:
-                        if device.device_type == 'usb_device':
-                            return_devices.append(device.device_node)
+                    # todo: fix external drive locations
                     response_status = 200
                     response_body = {
                         "response": return_devices
@@ -558,6 +557,7 @@ class Router:
                                     })
                                     response_status1 = 200
                                     response_body1 = response
+                                    # todo: response.files
                         response_body = response_body1
                         response_status = response_status1
 
@@ -601,6 +601,10 @@ class Router:
                         port = msg["payload"]["query"]["comPort"]
                 self._printer.connect(port=port, baudrate=baudrate)
                 pass
+            elif topic == '/palette/connect':
+                print('palette connect')
+                self.plugin.canvas.palette_comm.send_message('connect')
+
             elif topic == '/printer/disconnect':
                 self._printer.disconnect()
                 pass
