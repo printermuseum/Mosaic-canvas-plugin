@@ -74,7 +74,6 @@ class MQTT:
             try:
                 if "mqtt" in self.hub_yaml:
                     self._logger.info("mqtt found in hub_yaml")
-                    self._logger.info('hub.yaml2: ', str(self.hub_yaml))
                     self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
                     self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
                     self.retain = self.hub_yaml["mqtt"]["broker"]["retain"]
@@ -133,7 +132,10 @@ class MQTT:
 
     def mqtt_publish(self, topic, payload, qos=0, allow_queueing=False):
         if not isinstance(payload, six.string_types):
-            payload = json.dumps(payload)
+            if (sys.version_info[:3]) > (3, 0):
+                payload = json.dumps(self._convert_py3_dict_to_json(payload))
+            else:
+                payload = json.dumps(payload)
 
         if not self._mqtt_connected:
             if allow_queueing:
@@ -249,7 +251,10 @@ class MQTT:
         except TypeError as e:
              self._logger.error('error logging mqtt message: ', e)
 
-        self.mqttRouter.router(msg.topic, json.loads(str(msg.payload)))
+        if (sys.version_info[:3]) > (3, 0):
+            self.mqttRouter.router(msg.topic, json.loads(msg.payload.decode("utf-8")))
+        else:
+            self.mqttRouter.router(msg.topic, json.loads(str(msg.payload)))
         if not client == self._mqtt:
             return
 
@@ -308,3 +313,9 @@ class MQTT:
                 }
             }
         })
+
+    def _convert_py3_dict_to_json(self, data):
+        if isinstance(data, bytes):  return data.decode('ascii')
+        if isinstance(data, dict):   return dict(map(self._convert_py3_dict_to_json, data.items()))
+        if isinstance(data, tuple):  return map(self._convert_py3_dict_to_json, data)
+        return data
