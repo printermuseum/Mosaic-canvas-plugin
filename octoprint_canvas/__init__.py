@@ -10,8 +10,9 @@ from . import constants
 from . import MQTT
 import os
 from . import CanvasErrors
-import cgitb
-cgitb.enable(format='text')
+import platform
+import logging
+import sys
 
 try:
     from ruamel.yaml import YAML
@@ -30,6 +31,19 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
     # STARTUPPLUGIN
     def on_after_startup(self):
+        mosaic_log = os.path.join(self._settings.getBaseFolder('logs'), 'mosaic.log')
+        self.logger = self.setup_logger("canvas", mosaic_log)
+        self.logger.info('---------------------')
+        self.logger.info('canvas plugin started')
+        system = platform.system()
+        print(platform.system())
+        print(type(platform.system()))
+        if system == 'Linux':
+            self.logger.critical(str(platform.system()) + ' - ' + str(
+                platform.linux_distribution()))
+        elif system == 'Windows':
+            self.logger.critical(str(platform.system()) + ' - ' + str(platform.version()))
+        self.logger.critical('Python - ' + sys.version)
         self.errors = CanvasErrors.CanvasErrors(self)
         self.canvas = Canvas.Canvas(self)
         self.canvas.checkForRuamelVersion()
@@ -39,7 +53,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.canvas.updatePluginVersions()
         self.canvas.checkForRegistrationAndVersion()
         if "username" in self.canvas.hub_yaml["canvas-user"]:
-            self._logger.info('username: ' + self.canvas.hub_yaml["canvas-user"]["username"])
+            self.logger.info('found user')
             self.canvas.updateUI({
                 "command": "DisplayRegisteredUsers",
                 "data": self.canvas.hub_yaml["canvas-user"]["username"],
@@ -83,14 +97,14 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 value=version
             )
         )
-        self._logger.info("current version: %s" % current_version)
-        self._logger.info("remote version: %s" % version)
+        self.logger.info("current version: %s" % current_version)
+        self.logger.info("remote version: %s" % version)
         needs_update = LooseVersion(current_version) < LooseVersion(version)
-        self._logger.info("needs update: %s" % needs_update)
+        self.logger.info("needs update: %s" % needs_update)
 
         # check if feature-breaking update is upcoming
         if current_version == "2.0.0" and version == "x.x.x" and needs_update:
-            self._logger.info("Important Update Detected")
+            self.logger.info("Important Update Detected")
             self.displayImportantUpdateAlert = True
 
         return information, not needs_update
@@ -122,7 +136,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
     # SIMPLEAPIPLUGIN POST, to handle commands listed in get_api_commands
     def on_api_command(self, command, payload):
-        self._logger.info('onapicommand: ' + 'command: ' + str(command) + ', payload: ' + str(
+        self.logger.info('onapicommand: ' + 'command: ' + str(command) + ', payload: ' + str(
             payload))
         try:
             if command == "addUser":
@@ -133,7 +147,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             return flask.jsonify(response=response, status=constants.API_SUCCESS), constants.API_SUCCESS
         except Exception as e:
             error = str(e)
-            self._logger.info("Exception message: %s" % str(e))
+            self.logger.info("Exception message: %s" % str(e))
             return flask.jsonify(error=error, status=constants.API_FAILURE), constants.API_FAILURE
 
     # EVENTHANDLERPLUGIN
@@ -147,7 +161,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 if self.canvas:
                     # self.canvas.checkAWSConnection()
                     if "username" in self.canvas.hub_yaml["canvas-user"]:
-                        self._logger.info('username: ' + self.canvas.hub_yaml["canvas-user"]["username"])
+                        self.logger.info('octoprint opened by user')
                         self.canvas.updateUI({
                             "command": "DisplayRegisteredUsers",
                             "data": self.canvas.hub_yaml["canvas-user"]["username"],
@@ -164,10 +178,10 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 # if self.canvas.aws_connection:
                 #     self.canvas.myShadow.disconnect()
         except Exception as e:
-            self._logger.info(e)
+            # self._logger.info(e)
+            pass
 
     def loadHubData(self):
-        self._logger.info("Loading HUB data")
         hub_dir_path = os.path.expanduser('~') + "/.mosaicdata"
         hub_file_path = hub_dir_path + "/canvas-hub-data.yml"
 
@@ -195,7 +209,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
         # if, for some reason, yaml file is still missing a property
         if not all(key in hub_yaml for key in ("canvas-user", "canvas-hub", "versions")):
-            self._logger.info("Resetting YAML file to default")
+            self.logger.info("Resetting YAML file to default")
             self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
             hub_yaml = self._loadYAMLFile(hub_file_path)
 
@@ -225,6 +239,19 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
     def _updateYAMLInfo(self):
         hub_data_path = os.path.expanduser('~') + "/.mosaicdata/canvas-hub-data.yml"
         self._writeYAMLFile(hub_data_path, self.hub_yaml)
+
+    def setup_logger(self, name, log_file, level=logging.DEBUG):
+        formatter = logging.Formatter(
+            fmt='HUB - %(asctime)s.%(msecs)03dZ - %(name)s - %(levelname)s - %(message)s',
+            datefmt='%Y-%m-%dT%H:%M:%S')
+        print('setting up logger')
+        handler = logging.FileHandler(log_file)
+        handler.setFormatter(formatter)
+        logger = logging.getLogger(name)
+        logger.setLevel(level)
+        logger.addHandler(handler)
+        print('returning logger')
+        return logger
 
 # If you want your plugin to be registered within OctoPrint under a different name than what you defined in setup.py
 # ("OctoPrint-PluginSkeleton"), you may define that here. Same goes for the other metadata derived from setup.py that

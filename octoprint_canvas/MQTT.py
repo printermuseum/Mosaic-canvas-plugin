@@ -22,7 +22,7 @@ yaml.default_flow_style = False
 class MQTT:
     def __init__(self, plugin):
         self._mqtt = None
-        self._logger = plugin._logger
+        self.logger = plugin.logger
         self._mqtt_connected = False
         self.hub_yaml = plugin.loadHubData()
         self._mqtt_subscriptions = []
@@ -65,15 +65,14 @@ class MQTT:
         self._writeYAMLFile(test_data_path, self.hub_yaml)
 
     def mqtt_connect(self):
-
         if self.broker_endpoint is None:
-            self._logger.warn("Broker URL is None, can't connect to broker")
+            self.logger.warn("Broker URL is None, can't connect to broker")
             return
 
         if self._mqtt is None:
             try:
                 if "mqtt" in self.hub_yaml:
-                    self._logger.info("mqtt found in hub_yaml")
+                    self.logger.debug(" found mqtt in yaml")
                     self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
                     self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
                     self.retain = self.hub_yaml["mqtt"]["broker"]["retain"]
@@ -81,7 +80,7 @@ class MQTT:
                     self.health_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["healthTopic"]
 
                 if "canvas-hub" in self.hub_yaml and "clientId" in self.hub_yaml["canvas-hub"]:
-                    self._logger.info("clientId found in hub_yaml")
+                    self.logger.debug("found client id")
                     self.client_id = self.hub_yaml["canvas-hub"]["clientId"]
                 self._mqtt = mqtt.Client(client_id=self.client_id, clean_session=self.clean_session)
                 self._mqtt.tls_set_context(context=self._ssl_alpn())
@@ -89,15 +88,18 @@ class MQTT:
                 self._mqtt.on_connect = self._on_mqtt_connect
                 self._mqtt.on_disconnect = self._on_mqtt_disconnect
                 self._mqtt.on_message = self._on_mqtt_message
-                self._logger.info("start MQTT connection")
+                self.logger.debug("connect with mqtt")
+                self.logger.info("connecting to canvas")
                 self._mqtt.connect(self.broker_endpoint, port=self.broker_port)
-                self._logger.info("MQTT connection success")
+                self.logger.debug("mqtt connection successful")
+                self.logger.info("successfully connected to canvas")
                 if self._mqtt.loop_start() == mqtt.MQTT_ERR_INVAL:
-                    self._logger.error("Could not start MQTT connection, loop_start returned MQTT_ERR_INVAL")
+                    self.logger.error("Could not start mqtt connection, loop_start returned "
+                                 "MQTT_ERR_INVAL")
             except Exception as e:
-                self._logger.error("exception main()")
-                self._logger.error("e obj:{}".format(vars(e)))
-                self._logger.error("message:{}".format(str(e)))
+                self.logger.error("exception main()")
+                self.logger.error("e obj:{}".format(vars(e)))
+                self.logger.error("message:{}".format(str(e)))
                 traceback.print_exc(file=sys.stdout)
 
     def mqtt_disconnect(self, force=False, incl_lwt=True, lwt=None):
@@ -139,14 +141,15 @@ class MQTT:
 
         if not self._mqtt_connected:
             if allow_queueing:
-                self._logger.debug("Not connected, enqueuing message: {topic} - {payload}".format(**locals()))
+                self.logger.debug("Not connected, enqueuing message: {topic} - {payload}".format(
+                    **locals()))
                 self._mqtt_publish_queue.append((topic, payload, qos))
                 return True
             else:
                 return False
         retain = self.retain
         self._mqtt.publish(topic, payload=payload, retain=retain, qos=qos)
-        self._logger.debug("Sent message: {topic} - {payload}, retain={retain}".format(**locals()))
+        # self.logger.debug("Sent message: {topic} - {payload}, retain={retain}".format(**locals()))
         return True
 
     def mqtt_subscribe(self, topic, callback, args=None, kwargs=None):
@@ -195,13 +198,14 @@ class MQTT:
             else:
                 reason = None
 
-            self._logger.error(reason if reason else "Connection to mqtt broker refused, unknown error")
+            self.logger.error(reason if reason else "Connection to mqtt broker refused, "
+                                                  "unknown error")
             return
 
-        self._logger.info("Connected to mqtt broker")
+        self.logger.debug("Connected to mqtt broker")
         lw_topic = self.health_topic
         if lw_topic:
-            self._logger.info("publishing alive to last will topic")
+            self.logger.debug("publishing alive to last will")
             self._mqtt.publish(lw_topic, self._get_alive_message(True), qos=0, retain=self.retain)
 
         if self._mqtt_publish_queue:
@@ -226,31 +230,14 @@ class MQTT:
             return
 
         if not rc == 0:
-            self._logger.error("Disconnected from mqtt broker for unknown reasons (network error?), rc = {}".format(rc))
+            self.logger.error("Disconnected from mqtt broker for unknown reasons (network error?), "
+                         "rc = {}".format(rc))
         else:
-            self._logger.info("Disconnected from mqtt broker")
+            self.logger.info("Disconnected from mqtt broker")
 
         self._mqtt_connected = False
 
     def _on_mqtt_message(self, client, userdata, msg):
-        try:
-            self._logger.info('new mqtt message')
-            self._logger.info("Received message '" + str(msg.payload) + "' on topic '"
-                    + msg.topic + "' with QoS " + str(msg.qos))
-            #             self._logger.info('msg.payload: ', str(msg.payload))
-
-            #             self._logger.info(msg)
-            #             self._logger.info(type(msg))
-
-            # self._logger.info('msg.payload', type(msg.payload))
-            # print('New MQTT Message: Topic: ', msg.topic.decode("utf-8"))
-            # print('New MQTT Message: msg: ', msg.payload.decode("utf-8"))
-            #             self._logger.info('New MQTT Message: Topic: ', msg.topic)
-            #             self._logger.info('New MQTT Message: payload: ', msg.payload)
-            # self._logger.info('New MQTT Message: Topic: ', type(msg))
-        except TypeError as e:
-             self._logger.error('error logging mqtt message: ', e)
-
         if (sys.version_info[:3]) > (3, 0):
             self.mqttRouter.router(msg.topic, json.loads(msg.payload.decode("utf-8")))
         else:
@@ -262,12 +249,12 @@ class MQTT:
             topic, callback, args, kwargs = subscription
             if topic_matches_sub(topic, msg.topic):
                 args = [msg.topic, msg.payload] + args
-                self._logger.info('on message' + str(args))
+                self.logger.info('on message' + str(args))
                 kwargs.update(dict(retained=msg.retain, qos=msg.qos))
                 try:
                     callback(*args, **kwargs)
                 except:
-                    self._logger.exception("Error while calling mqtt callback")
+                    self.logger.exception("Error while calling mqtt callback")
 
     def _get_topic(self, topic_type):
         sub_topic = self.hub_yaml["mqtt"]["publish"][topic_type + "Topic"]
@@ -288,7 +275,7 @@ class MQTT:
     def _ssl_alpn(self):
         try:
             #debug print opnessl version
-            self._logger.info("open ssl version:{}".format(ssl.OPENSSL_VERSION))
+            self.logger.debug("open ssl version: {}".format(ssl.OPENSSL_VERSION))
             root_ca_path = os.path.expanduser('~') + "/.mosaicdata/root-ca.crt"
             cert_path = os.path.expanduser('~') + "/.mosaicdata/certificate.pem.crt"
             private_path = os.path.expanduser('~') + "/.mosaicdata/private.pem.key"
@@ -299,7 +286,7 @@ class MQTT:
 
             return ssl_context
         except Exception as e:
-            self._logger.info("exception ssl_alpn()")
+            self.logger.error("exception ssl_alpn()")
             raise e
 
     def _get_alive_message(self, alive):

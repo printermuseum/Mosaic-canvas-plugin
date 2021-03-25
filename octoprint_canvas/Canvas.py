@@ -30,7 +30,7 @@ BASE_URL_API = os.getenv("DEV_BASE_URL_API", "api-dev.canvas3d.co/")
 
 class Canvas:
     def __init__(self, plugin):
-        self._logger = plugin._logger
+        self.logger = plugin.logger
         self._plugin_manager = plugin._plugin_manager
         self._identifier = plugin._identifier
         self._settings = plugin._settings
@@ -85,20 +85,17 @@ class Canvas:
         return headers
 
     def _startRegisterThread(self):
+        self.logger.debug('starting registartion thread')
         if self.registerThread is None:
             self.registerThread = threading.Thread(target=self._registerDevice)
             self.registerThread.daemon = True
             self.registerThread.start()
 
     def _registerDevice(self):
-        self._logger.info("Registering Device")
+        self.logger.info("registering device")
         while not self.device_registered:
-            self._logger.info("Device not previously registered")
-            self._logger.info("Registering Device (HUB V3)")
-            self._logger.info('hubyaml: ', self.hub_yaml)
             if not "serial-number" in self.hub_yaml["canvas-hub"]:
-                self._logger.info("No serial-number found in hub yaml")
-
+                self.logger.debug("No serial-number found")
                 name = str(randrange(1000)) + \
                     yaml.load(self._settings.config_yaml)["server"]["secretKey"]
                 payload = {
@@ -107,7 +104,7 @@ class Canvas:
                     "model": "diy"
                 }
             else:
-                self._logger.info("Found hub serial-number")
+                self.logger.debug("Found hub serial-number")
                 name = self.hub_yaml["canvas-hub"]["serial-number"]
                 serialNumber = self.hub_yaml["canvas-hub"]["serial-number"]
                 payload = {
@@ -117,36 +114,33 @@ class Canvas:
                     "type": "canvas-hub",
                     "model": "mosaic"
                 }
-            self._logger.info("update hostname")
+            self.logger.debug("update hostname")
             hostname = self._getHostname()
             if hostname:
                 payload["hostname"] = hostname
             if self.isHubS:
                 payload["model"] = "mosaic-s"
-            self._logger.info("Generate url")
+            self.logger.debug("Generating url")
             url = "https://" + BASE_URL_API + "devices"
             try:
-                self._logger.info("Try making request to devices api")
                 response = requests.put(url, json=payload)
                 response_body = response.json()
                 if response.status_code >= 400:
-                    self._logger.info("error")
-                    self._logger.info(response_body)
+                    self.logger.error("error getting response")
                     time.sleep(30)
                 else:
-                    self._logger.info("response below 400")
+                    self.logger.debug("response successful")
                     self._saveDeviceRegistrationResponse(response_body)
                     self.device_registered = True
             except requests.exceptions.RequestException as e:
-                self._logger.info(e)
+                self.logger.info(e)
                 time.sleep(30)
         return
 
     def _saveDeviceRegistrationResponse(self, response):
-        self._logger.info("Saving device registration response")
-        self._logger.info(response)
+        self.logger.info("Saving registration response")
         if "refreshToken" in response:
-            self._logger.info("found refresh token ... saving")
+            self.logger.debug("found refresh token ... saving")
             self.hub_yaml["canvas-hub"].update(refreshToken=response["refreshToken"],
                                                accessToken=response["accessToken"],
                                                clientId=response["clientId"],
@@ -176,13 +170,11 @@ class Canvas:
             self.device_registered = True
             self.hub_yaml["canvas-hub"].update(version=3)
             self._updateYAMLInfo()
-
-            self._logger.info('hub.yaml: ', str(self.hub_yaml["canvas-hub"]))
             self.mqtt = MQTT.MQTT(self.plugin)
-            self._logger.info('calling mqtt_connect')
+            self.logger.debug('calling mqtt_connect')
             self.mqtt.mqtt_connect()
         else:
-            self._logger.info("no refresh token from response")
+            self.logger.debug("no refresh token from response")
 
     def _getDevice(self):
         device = self.hub_yaml["canvas-hub"]["device"]
@@ -193,32 +185,28 @@ class Canvas:
                 "Authorization": "Bearer " + self.hub_yaml["canvas-hub"]["accessToken"]
             }
             try:
-                self._logger.info("Try making get device by id request")
+                self.logger.debug("getting device by id")
                 response = requests.get(url, headers=headers)
                 if response.status_code >= 400:
-                    self._logger.info("error")
+                    self.logger.error("error getting device by id")
                     time.sleep(30)
                 else:
-                    self._logger.info("response below 400")
-                    self._logger.info("response" + response)
+                    self.logger.debug("device response successful")
                     self._connectMQTTClient()
-                    # self._saveDeviceResponse(self, response)
             except requests.exceptions.RequestException as e:
-                self._logger.info(e)
+                self.logger.error('request exception: ' + str(e))
                 time.sleep(30)
-
 
     def _updateUsersOnUI(self):
         # make a list of usernames
         if "canvas-user" in self.hub_yaml:
             usersValueList = listvalues(self.hub_yaml["canvas-user"])  # for Python 2 & 3
             list_of_users = lmap(lambda user: {key: user[key] for key in ["username"]}, usersValueList)  # for Python 2 & 3
-            self._logger.info('~~~~~~~~~')
-            self._logger.info('list of users: ', list_of_users)
+            self.logger.info('user: ', list_of_users)
             self.updateUI({"command": "DisplayRegisteredUsers", "data": list_of_users})
 
     def _streamFileProgress(self, response, filename, project_id):
-        self._logger.info("Starting stream buffer")
+        self.logger.debug("Starting stream buffer")
         self.updateUI({
             "command": "CANVASDownload",
             "data": {
@@ -227,7 +215,6 @@ class Canvas:
             },
             "status": "starting"
         })
-
         buffer = BytesIO()
         total_bytes = int(response.headers.get("content-length"))
         chunk_size = total_bytes // 100  # for Python 2 & 3
@@ -236,7 +223,7 @@ class Canvas:
             buffer.write(data)
             downloaded_bytes = float(len(buffer.getvalue()))
             percentage_completion = int((downloaded_bytes / total_bytes) * 100)
-            self._logger.info("%s%% downloaded" % percentage_completion)
+            self.logger.info("%s%% downloaded" % percentage_completion)
             self.updateUI({
                 "command": "CANVASDownload",
                 "data": {
@@ -259,7 +246,7 @@ class Canvas:
             },
             "status": "received"
         })
-        self._logger.info("Extracting zip file")
+        self.logger.info("Extracting zip file")
         zip_file.extractall(watched_path)
         zip_file.close()
 
@@ -271,11 +258,11 @@ class Canvas:
             s.close()
             return ip
         except:
-            self._logger.info("Unable to get hostname")
+            self.logger.error("Unable to get hostname")
             return None
 
     def _updateHostname(self, new_hostname):
-        self._logger.info("Updating Hostname")
+        self.logger.debug("Updating Hostname: " + new_hostname)
         hub_id = self.hub_yaml["canvas-hub"]["id"]
         url = "https://" + BASE_URL_API + "hubs/" + hub_id
         headers = self._getAuthorizationHeader()
@@ -284,17 +271,17 @@ class Canvas:
             response = requests.post(url, json=payload, headers=headers)
             response_body = response.json()
             if response.status_code >= 400:
-                self._logger.info(response_body)
+                self.logger.error('error getting response')
             else:
                 if new_hostname:
-                    self._logger.info("Hostname updated: %s" % new_hostname)
+                    self.logger.debug("Hostname updated: %s" % new_hostname)
                     self.hub_yaml["canvas-hub"]["hostname"] = new_hostname
                     self._updateYAMLInfo()
                 else:
-                    self._logger.info("Deleting hostname")
+                    self.logger.debug("Deleting hostname")
                     del self.hub_yaml["canvas-hub"]["hostname"]
         except requests.exceptions.RequestException as e:
-            self._logger.info(e)
+            self.logger.error(e)
 
     ##############
     # PUBLIC
@@ -304,7 +291,7 @@ class Canvas:
     def checkForRuamelVersion(self):
         for path in constants.PROBLEMATIC_YAML_FILES_PATHS:
             if os.path.exists(path):
-                self._logger.info("Deleting file/directory")
+                self.logger.debug("Deleting file/directory")
                 call(["rm -rf %s" % path], shell=True)
 
     def checkFor0cf0(self):
@@ -315,7 +302,7 @@ class Canvas:
             self.hub_yaml["canvas-hub"]["hub"]["id"] == constants.PROBLEMATIC_HUB_VALUES["id"] and
             self.hub_yaml["canvas-hub"]["token"] == constants.PROBLEMATIC_HUB_VALUES["token"]
         ):
-            self._logger.info("0cf0 found.")
+            self.logger.debug("0cf0 found.")
             del self.hub_yaml["canvas-hub"]["hub"]
             del self.hub_yaml["canvas-hub"]["token"]
             self._updateYAMLInfo()
@@ -323,20 +310,20 @@ class Canvas:
     def checkIfRootCertExists(self):
         root_ca_path = os.path.expanduser('~') + "/.mosaicdata/root-ca.crt"
         if not os.path.isfile(root_ca_path):
-            self._logger.info("DOWNLOADING ROOT-CA CERT")
+            self.logger.debug("downloading root-ca cert")
             try:
                 response = requests.get(constants.ROOT_CA_CERTIFICATE)
                 self._writeFile(root_ca_path, response.content.decode())
-                self._logger.info("ROOT-CA DOWNLOADED")
+                self.logger.debug("successfully downloaded root-ca")
             except requests.exceptions.RequestException as e:
-                self._logger.info(e)
+                self.logger.error('request exception: ' + str(e))
         else:
-            self._logger.info("ROOT-CA ALREADY THERE")
+            self.logger.debug("root-ca already exists")
 
     def checkForRegistrationAndVersion(self):
         if self.hub_yaml["canvas-hub"]:
             if "version" in self.hub_yaml["canvas-hub"] and self.hub_yaml["canvas-hub"]["version"] == 3:
-                self._logger.info("HUB version is 3 --- NO UPGRADE NEEDED")
+                self.logger.info("HUB version: 3")
                 # todo: check if certs exist
                 self.device_registered = True
                 # todo: update hostname
@@ -345,13 +332,12 @@ class Canvas:
             if not "version" in self.hub_yaml["canvas-hub"] or \
                     ("version" in self.hub_yaml["canvas-hub"] and
                      self.hub_yaml["canvas-hub"]["version"] == 2):
-                self._logger.info("HUB version outdated --- NOW UPGRADING TO V3")
+                self.logger.info("HUB version: 2")
                 self.hub_yaml = constants.DEFAULT_YAML
         else:
             self.hub_yaml = constants.DEFAULT_YAML
 
         if not self.device_registered:
-            self._logger.info("HUB not registered as device yet. Registering...")
             self._startRegisterThread()
 
     def updatePluginVersions(self):
@@ -394,21 +380,21 @@ class Canvas:
         headers = self._getAuthorizationHeader()
         filename = data["filename"]
         try:
-            self._logger.info("Starting CANVAS download")
+            self.logger.debug("Starting download")
             response = requests.get(url, headers=headers, stream=True)
             downloaded_file = self._streamFileProgress(response, filename, project_id)
             self._extractZipfile(downloaded_file, project_id)
         except requests.exceptions.RequestException as e:
-            self._logger.info(e)
+            self.logger.error(e)
 
     def changeImportantUpdateSettings(self, condition):
-        self._logger.info("Changing Important Update Settings")
+        self.logger.debug("Changing Important Update Settings")
         self._settings.set(["importantUpdate"], condition, force=True)
-        self._logger.info(self._settings.get(["importantUpdate"]))
+        self.logger.debug(self._settings.get(["importantUpdate"]))
 
     def updateUI(self, data, displayLog=True):
         if displayLog:
-            self._logger.info("Sending UIUpdate from Canvas Plugin")
+            self.logger.debug("Sending ui update")
         self._plugin_manager.send_plugin_message(self._identifier, data)
 
     def checkLinkedAccount(self):
@@ -418,7 +404,7 @@ class Canvas:
             return False
 
     def getActivationCode(self):
-        self._logger.info('getting activation code')
+        self.logger.debug('getting activation code')
         if not self.accessTokenValid():
             self.hub_yaml["canvas-hub"]["accessToken"] = self.getNewAccessToken()
         url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + \
@@ -427,34 +413,31 @@ class Canvas:
         headers = {"Authorization": "Bearer %s" % access_token}
         try:
             response = requests.get(url, headers=headers)
-            self._logger.info('response: ' + str(response))
             response_body = response.json()
             if response.status_code >= 400:
-                self._logger.info('Error getting response: ', response_body)
+                self.logger.error('Error getting response: ', response_body)
             else:
                 self.updateUI({"command": "newActivationCode", "data": response_body["activationCode"]})
 
         except requests.exceptions.RequestException as e:
             raise Exception(e)
         except jwt.ExpiredSignature:
-            self._logger.info("Invalid Token")
+            self.logger.debug("invalid token")
 
     def getNewAccessToken(self):
-        self._logger.info('getting new access token')
+        self.logger.debug('getting new access token')
         url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + "/token"
         payload = {"token": self.hub_yaml["canvas-hub"]["refreshToken"]}
         try:
             response = requests.post(url, json=payload)
             response_body = response.json()
-            self._logger.info('response: ' + str(response))
-            self._logger.info('response_body: ' + str(response_body))
             if not response.status_code >= 400:
                 return response_body['accessToken']
         except requests.exceptions.RequestException as e:
             raise Exception(e)
 
     def accessTokenValid(self):
-        self._logger.info('accessTokenValid')
+        self.logger.info('access token valid')
         public_string = "b" + self._readFile(self.public_path)
 
         # header, claims = jwt.verify_jwt(self.hub_yaml["canvas-hub"]["accessToken"], public_string, ['RS256'])
