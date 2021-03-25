@@ -5,6 +5,8 @@ from distutils.version import LooseVersion
 import requests
 import octoprint.plugin
 import flask
+import datetime
+import time
 from . import Canvas
 from . import constants
 from . import MQTT
@@ -177,6 +179,38 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 pass
                 # if self.canvas.aws_connection:
                 #     self.canvas.myShadow.disconnect()
+
+            elif "PrintStarted" in event:
+                self.canvas.logger.info("PrintStarted - payload.path = " + payload['path'])
+                self.canvas.mqtt.mqttRouter._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
+                self.canvas.mqtt.mqttRouter._print_job_start_timestamp = time.time()
+                self.canvas.mqtt.mqttRouter._print_job_file_path = payload['path']  # todo: verify
+                self.canvas.mqtt.mqttRouter._print_job_file_size = payload['size']
+                drive = 'device'
+                if payload['origin'] == 'sdcard':
+                    drive = 'printer'
+                local_path = drive + '/' + payload['path']
+                self.canvas.logger.info("local_path = " + local_path)
+                self.canvas.mqtt.mqttRouter._print_job_file_modified = ''  # TODO: set correctly
+                self.canvas.mqtt.mqttRouter._print_job_file_name = payload['name']
+                self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
+            elif "PrintFailed" in event:
+                if payload['reason'] != 'cancelled':
+                    # TODO specifically handle print error broadcasts somehow?
+                    pass
+            elif "PrintCancelling" in event:
+                self.canvas.mqtt.mqttRouter._print_job_status_name = 'cancelling'
+            elif ("PrintDone" in event) or ("PrintCancelled" in event):
+                self.canvas.mqtt.mqttRouter._print_job_start_time = ''
+                self.canvas.mqtt.mqttRouter._print_job_file_path = ''
+                self.canvas.mqtt.mqttRouter._print_job_file_size = ''
+                self.canvas.mqtt.mqttRouter._print_job_file_modified = ''
+                self.canvas.mqtt.mqttRouter._print_job_file_name = ''
+                self.canvas.mqtt.mqttRouter._print_job_status_name = ''
+            elif "PrintPaused" in event:
+                self.canvas.mqtt.mqttRouter._print_job_status_name = 'paused'
+            elif "PrintResumed" in event:
+                self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
         except Exception as e:
             # self._logger.info(e)
             pass
