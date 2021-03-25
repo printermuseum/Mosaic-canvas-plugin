@@ -10,6 +10,8 @@ import zipfile
 import io
 import yaml
 import json
+from dictdiffer import diff
+from math import log
 
 cgitb.enable(format='text')
 
@@ -20,11 +22,8 @@ except ImportError:
 yaml = YAML(typ="safe")
 yaml.default_flow_style = False
 
-
-
 class Router:
     def __init__(self, mqtt, plugin):
-
         self.hub_yaml = mqtt.hub_yaml
         self.device_id = ''
         if "device" in  self.hub_yaml["canvas-hub"] and \
@@ -38,8 +37,10 @@ class Router:
         self.mqtt = mqtt
         self._file_manager = plugin._file_manager
         self._broadcastStateThread = None
-        self._logger = plugin._logger
+        self._stateWatcherThread = None
+        self.logger = plugin.logger
         self._startBroadcastStateThread()
+        self._startStateWatcherThread()
         self._print_job_start_time = ''
         self._print_job_start_timestamp = 0
         self._print_job_file_path = ''
@@ -53,6 +54,7 @@ class Router:
         self._estimated_print_time = ''
         self._filament_length = ''
         self.palette_connected = False
+        self.broadcast_counter = 0
         self._temps = {
             "tool0": {
                 "actual": 0,
@@ -71,28 +73,51 @@ class Router:
     def _startBroadcastStateThread(self):
         if self._broadcastStateThread is None:
             self._broadcastStateThread = threading.Thread(target=self._broadcast_state)
-            # self._broadcastStateThread.daemon = True
+            self._broadcastStateThread.daemon = True
             self._broadcastStateThread.start()
+
+    def _startStateWatcherThread(self):
+        if self._stateWatcherThread is None:
+            self._stateWatcherThread = threading.Thread(target=self._watch_state)
+            self._stateWatcherThread.daemon = True
+            self._stateWatcherThread.start()
+
+    def _resetBroadcastStateThread(self):
+        self.broadcast_counter = -1
+
+    def _watch_state(self):
+        time.sleep(5)
+        while True:
+            state = self._get_state()
+            time.sleep(2)
+            new_state = self._get_state()
+            result = list(diff(state, new_state))
+            if list(result):
+                self.logger.info('state changed: ' + str(list(result)))
+                self.broadcast_counter = -1
 
     def _broadcast_state(self):
         time.sleep(5)
         while True:
-            self._logger.info("broadcast state")
-            state = self._get_state()
-            if "mqtt" in self.hub_yaml:
-                broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
-            response_msg = {
-                "header": {
-                    "originID": "simcoe",
-                    "msgID": datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
-                },
-                "payload": {
-                    "status": 200,
-                    "body": state,
-                },
-            }
-            self.mqtt.mqtt_publish(broadcast_state_topic, response_msg)
-            time.sleep(5)
+            self.broadcast_counter += 1
+            count = self.broadcast_counter
+            if count == 0 or self.check_kth_power(count, 5):
+                self.logger.info("broadcasting state - " + str(count) + 's')
+                state = self._get_state()
+                if "mqtt" in self.hub_yaml:
+                    broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
+                response_msg = {
+                    "header": {
+                        "originID": "simcoe",
+                        "msgID": datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
+                    },
+                    "payload": {
+                        "status": 200,
+                        "body": state,
+                    },
+                }
+                self.mqtt.mqtt_publish(broadcast_state_topic, response_msg)
+            time.sleep(1)
 
     def _get_state(self):
         job_time = 0
@@ -115,7 +140,7 @@ class Router:
             if "active-setup" in self.hub_yaml["canvas-user"]:
                 self._activeSetupId = self.hub_yaml["canvas-user"]["active-setup"]["id"]
         except KeyError as e:
-            self._logger.info('broadcast keyError' + str(e))
+            self.logger.error('broadcast key error: ' + str(e))
 
         connection = self._printer.get_current_connection()
         connected_state = True
@@ -129,8 +154,6 @@ class Router:
             self._print_job_status_name = 'paused'
         if connection[0] == 'Operational':
             self._print_job_status_name = True
-        # else:
-        #     self._print_job_status_name = ''
         try:
             return {
                 "simcoe": {
@@ -218,7 +241,7 @@ class Router:
                 }
             }
         except Exception as error:
-            self._logger.info('keyError: ' + str(error))
+            self.logger.error('key error: ' + str(error))
 
     def router(self, topic, msg):
         try:
@@ -276,6 +299,10 @@ class Router:
             response_body = {
                 "response": "No Content"
             }
+            query = ''
+            if 'payload' in msg and 'query' in msg['payload']:
+                query += ': ' + str(msg['payload']['query'])
+            self.logger.info('new message: ' + topic + query)
             if topic == '/state':
                 response_body = self._get_state()
                 pass
@@ -293,7 +320,7 @@ class Router:
                     z = msg["payload"]["query"]["z"]
                 self._printer.jog(axes={"x": x, "y": y, "z": z}, speed=20000, relative=True)
                 if "e" in msg["payload"]["query"]:
-                    self._logger.info('extruding/retracting: ' + str(e))
+                    self.logger.info('extruding/retracting: ' + str(e))
                     e = msg["payload"]["query"]["e"]
                 self._printer.extrude(e)
                 pass
@@ -355,7 +382,7 @@ class Router:
                     timestamp).isoformat()[:-3] + 'Z'
 
                 self._print_job_file_name = legs[len(legs) - 1]
-                self._logger.info('start print: ' + self._print_job_file_name)
+                self.logger.info('starting print: ' + self._print_job_file_name)
                 pass
             elif topic == '/printer/cancel':
                 self._printer.cancel_print()
@@ -409,21 +436,21 @@ class Router:
                     # todo: fix external drive locations
                     response_status = 200
                     response_body = {
-                        "response": return_devices
+                        "drives": return_devices
                     }
                     pass
                 elif method == 'post':
                     path = ''
                     drive = "Device"
                     if "path" in msg["payload"]["query"]:
-                        response_body1 = {}
+                        response = []
                         response_status1 = 200
                         path = msg["payload"]["query"]["path"]
                         legs = path.split('/')
                         if legs[0] == '' and legs[len(legs) - 1] == '':
                             content = self._file_manager.list_files(path=path)
                             if "local" in content:
-                                response = []
+
                                 for name, file in enumerate(content["local"]):
                                     date = ''
                                     if "date" in content["local"][file]:
@@ -437,9 +464,9 @@ class Router:
                                         "dateModified": date
                                     })
                                     response_status1 = 200
-                                    response_body1 = response
-                                    # todo: response.files
-                        response_body = response_body1
+                        response_body = {
+                            'files': response
+                        }
                         response_status = response_status1
 
                     if "edit" in msg["payload"]["query"]:
@@ -492,19 +519,18 @@ class Router:
                 connection_options = self._printer.get_connection_options()
                 response_status = 200
                 response_body = {
-                    "response": connection_options["ports"]
+                    "ports": connection_options["ports"]
                 }
                 pass
             elif topic == '/update-active-setup':
                 setup_id = msg["payload"]["query"]["id"]
                 self.hub_yaml["canvas-user"]["active-setup"] = {}
                 self.hub_yaml["canvas-user"]["active-setup"]["id"] = setup_id.encode('ascii')
-                self._logger.info('activeSetup ' + str(self.hub_yaml["canvas-user"][
-                                                           "active-setup"]))
+                self.logger.info('active setup updated')
                 self._activeSetupId = self.hub_yaml["canvas-user"]["active-setup"]["id"]
                 self._updateYAMLInfo()
-            self._logger.info('Response Body:' + str(response_body))
             self._publishResponse(response_topic, req_msg_id, response_body, response_status)
+            self._resetBroadcastStateThread()
         except ValueError as valError:
             self.errors.errorHandler(valError)
             pass
@@ -526,3 +552,16 @@ class Router:
             },
         }
         self.mqtt.mqtt_publish(response_topic, response_msg)
+
+    def is_power(n):
+        n = n/2
+        if n == 2:
+            return True
+        elif n > 2:
+            return is_power(n)
+        else:
+            return False
+
+    def check_kth_power(self, n, k):
+        candidate = k ** int(log(n, k))
+        return candidate == n or k * candidate == n
