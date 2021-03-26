@@ -196,7 +196,7 @@ class Router:
                     },
                     "job": {
                         "name": self._print_job_file_name,
-                        "progress": 0,
+                        "progress": progress_percent,  # todo: round this or handle jitter?
                         "time": {
                             "start": self._print_job_start_time,
                             "finish": ""
