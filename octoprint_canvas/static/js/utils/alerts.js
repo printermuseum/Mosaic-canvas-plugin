@@ -16,8 +16,8 @@ const CanvasAlerts = {
   userAddedSuccess: username => {
     return swal({
       type: "success",
-      title: "CANVAS user successfully added",
-      text: `${username} is now linked to this CANVAS Hub.`
+      title: "Canvas user successfully added",
+      text: `${username} is now linked to this Canvas Hub.`
     });
   },
   userInvalidCredentials: () => {
@@ -30,23 +30,23 @@ const CanvasAlerts = {
   userDeletedSuccess: username => {
     return swal({
       type: "success",
-      title: "CANVAS user successfully removed",
-      text: `${username} is now removed from this CANVAS Hub.`
+      title: "Canvas user successfully removed",
+      text: `${username} is now removed from this Canvas Hub.`
     });
   },
   hubNotRegistered: () => {
     return swal({
       type: "info",
-      title: "CANVAS Hub not registered yet",
-      text: `There seems to be an issue registering your CANVAS Hub. Please make sure you are connected to the Internet and try again.`
+      title: "Canvas Hub not registered yet",
+      text: `There seems to be an issue registering your Canvas Hub. Please make sure you are connected to the Internet and try again.`
     });
   },
   importantUpdate: version => {
     return swal({
       type: "info",
       title: `Important Update (Version ${version})`,
-      html: `CANVAS Plugin - Version ${version} is available for download.
-      <br /><br />This version of the plugin contains important changes that allow a more stable connection to CANVAS. Due to changes on the CANVAS servers to facilitate these improvements, this update is required for 'Send to CANVAS Hub' functionality.
+      html: `Canvas Plugin - Version ${version} is available for download.
+      <br /><br />This version of the plugin contains important changes that allow a more stable connection to Canvas. Due to changes on the Canvas servers to facilitate these improvements, this update is required for 'Send to Canvas Hub' functionality.
       <br /><br />We apologize for the inconvenience.`,
       input: "checkbox",
       inputClass: "update-checkbox",
