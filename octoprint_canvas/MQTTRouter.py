@@ -349,7 +349,6 @@ class Router:
                 pass
             elif topic == '/printer/start':
                 path = msg["payload"]["query"]["path"]
-                path = msg["payload"]["query"]["path"]
                 legs = path.split('/')
                 legs = legs[1:]
                 local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
@@ -371,12 +370,6 @@ class Router:
                 pass
             elif topic == '/printer/cancel':
                 self._printer.cancel_print()
-                self._print_job_start_time = ''
-                self._print_job_file_path = ''
-                self._print_job_file_size = ''
-                self._print_job_file_modified = ''
-                self._print_job_file_name = ''
-                self._print_job_status_name = ''
                 pass
             elif topic == '/printer/pause':
                 printer_state = self._printer.get_state_id()
