@@ -64,7 +64,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
     #SHUTDOWNPLUGIN
     def on_shutdown(self):
-        self.mqtt_disconnect(force=True)
+        self.canvas.mqtt.mqtt_disconnect(force=True)
 
     # TEMPLATEPLUGIN
     def get_template_configs(self):
@@ -208,7 +208,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             elif "PrintResumed" in event:
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
         except Exception as e:
-            self.canvas.logger.error(e)
+            self.logger.error(e)
             pass
 
     def loadHubData(self):

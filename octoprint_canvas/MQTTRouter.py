@@ -141,12 +141,14 @@ class Router:
             data = self._printer.get_current_data()
             job = self._printer.get_current_job()
 
-            if (data is not None) and ('progress' in data):
+            if ((data is not None) and ('progress' in data)
+                    and (data['progress']['printTime'] is not None)
+                    and (data['progress']['printTimeLeft'] is not None)):
                 progress_percent = data['progress']['completion']
                 time_elapsed = data['progress']['printTime']
                 time_remaining = data['progress']['printTimeLeft']
                 time_total = time_elapsed + time_remaining
-            if (job is not None) and ('filament' in job):
+            if (job is not None) and ('filament' in job) and ('tool0' in job['filament']):
                 self._filament_length = job['filament']['tool0']['length']
         except Exception as e:
             self.logger.error('error reading job: ' + str(e))
