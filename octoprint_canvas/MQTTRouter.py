@@ -1,5 +1,4 @@
 import os
-import cgitb
 # import pyudev
 # import asyncio
 import datetime
@@ -12,8 +11,6 @@ import yaml
 import json
 from dictdiffer import diff
 from math import log
-
-cgitb.enable(format='text')
 
 try:
     from ruamel.yaml import YAML
@@ -32,7 +29,6 @@ class Router:
         self._printer = plugin._printer
         self.count = 0
         self.plugin = plugin
-        # self.canvas = plugin.canvas
         self.errors = plugin.errors
         self.mqtt = mqtt
         self._file_manager = plugin._file_manager
@@ -101,7 +97,7 @@ class Router:
         while True:
             self.broadcast_counter += 1
             count = self.broadcast_counter
-            if count == 0 or self.check_kth_power(count, 5):
+            if count == 0 or self._check_kth_power(count, 5):
                 self.logger.info("broadcasting state - " + str(count) + 's')
                 state = self._get_state()
                 if "mqtt" in self.hub_yaml:
@@ -194,15 +190,6 @@ class Router:
                                 "target": self._temps["chamber"]["target"],
                             },
                         },
-                        "position": [
-                            {
-                                "x": 25.2,
-                                "y": 18.8,
-                                "z": 10.2,
-                                "e": 0.1,
-                                "f": 1,
-                            },
-                        ],
                         "fan": self._fan_state,
                         "motor": self._motor_state,
                     },
@@ -362,15 +349,13 @@ class Router:
                 pass
             elif topic == '/printer/start':
                 path = msg["payload"]["query"]["path"]
-                # self._printer.select_file(path, printAfterSelect=True)
-                # todo: ensure all files are available - bring them in locally if needed
-
                 path = msg["payload"]["query"]["path"]
-
                 legs = path.split('/')
-                local_path = '/home/pi/.octoprint/uploads/' + legs[len(legs) - 1]
+                legs = legs[1:]
+                local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
+                for leg in legs:
+                    local_path = os.path.join(local_path, leg)
                 self._printer.select_file(local_path, sd=False, printAfterSelect=True)
-
                 self._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
                 self._print_job_start_timestamp = time.time()
                 self._print_job_file_path = path
@@ -425,7 +410,7 @@ class Router:
                     if "s3path" in msg["payload"]["query"]:
                         r = requests.get(msg["payload"]["query"]['s3path'])
                         z = zipfile.ZipFile(io.BytesIO(r.content))
-                        z.extractall("/home/pi/.octoprint/uploads")
+                        z.extractall(os.path.join(self.plugin._settings.getBaseFolder('uploads')))
                         response_status = 200
                         response_body = {
                             path: path
@@ -433,6 +418,7 @@ class Router:
                     pass
                 elif method == 'get':
                     return_devices = ["/"]
+
                     # todo: fix external drive locations
                     response_status = 200
                     response_body = {
@@ -440,45 +426,26 @@ class Router:
                     }
                     pass
                 elif method == 'post':
-                    path = ''
-                    drive = "Device"
-                    if "path" in msg["payload"]["query"]:
-                        response = []
-                        response_status1 = 200
-                        path = msg["payload"]["query"]["path"]
-                        legs = path.split('/')
-                        if legs[0] == '' and legs[len(legs) - 1] == '':
-                            content = self._file_manager.list_files(path=path)
-                            if "local" in content:
 
-                                for name, file in enumerate(content["local"]):
-                                    date = ''
-                                    if "date" in content["local"][file]:
-                                        date = datetime.datetime.fromtimestamp(int(
-                                            content["local"][file]["date"])).isoformat()[:-3] +\
-                                                                               'Z'
-                                    if content["local"][file]["type"] == 'folder':
-                                        file = file + '/'
-                                    response.append({
-                                        "name": file,
-                                        "dateModified": date
-                                    })
-                                    response_status1 = 200
+                    if "path" in msg["payload"]["query"]:
+                        files = self._get_folder_content(msg)
                         response_body = {
-                            'files': response
+                            'files': files
                         }
-                        response_status = response_status1
+                        response_status = 200
 
                     if "edit" in msg["payload"]["query"]:
                         path = msg["payload"]["query"]["edit"]["path"]
 
                         new_path = msg["payload"]["query"]["edit"]["newPath"]
-                        os.rename('/home/pi/.octoprint/uploads' + path,
-                                  '/home/pi/.octoprint/uploads' + new_path)
+                        os.rename(os.path.join(self.plugin._settings.getBaseFolder('uploads'), path),
+                                  os.path.join(self.plugin._settings.getBaseFolder('uploads'),
+                                               path))
 
                         response_status = 200
                         legs = new_path.split('/')
-                        new_local_path = '/home/pi/.octoprint/uploads/' + legs[len(legs) - 1]
+                        new_local_path = os.path.join(self.plugin._settings.getBaseFolder(
+                            'uploads'), legs[len(legs) - 1])
 
                         timestamp = os.path.getmtime(new_local_path)
                         timestamp = datetime.datetime.fromtimestamp(timestamp).isoformat()[:-3] + 'Z'
@@ -553,15 +520,37 @@ class Router:
         }
         self.mqtt.mqtt_publish(response_topic, response_msg)
 
-    def is_power(n):
-        n = n/2
-        if n == 2:
-            return True
-        elif n > 2:
-            return is_power(n)
-        else:
-            return False
-
-    def check_kth_power(self, n, k):
+    def _check_kth_power(self, n, k):
         candidate = k ** int(log(n, k))
         return candidate == n or k * candidate == n
+
+    def _get_folder_content(self, msg):
+        print(msg)
+        path = ''
+        drive = "Device"
+        files = []
+        response_status1 = 200
+        path = msg["payload"]["query"]["path"]
+        legs = path.split('/')
+        if legs[0] == '' and legs[len(legs) - 1] == '':
+            legs = legs[1:-1]
+            content = self._file_manager.list_files(path=path)
+            if "local" in content:
+                for name, file in enumerate(content["local"]):
+                    date = ''
+                    if "date" in content["local"][file]:
+                        date = datetime.datetime.fromtimestamp(int(
+                            content["local"][file]["date"])).isoformat()[:-3] + \
+                               'Z'
+                    if content["local"][file]["type"] == 'folder':
+                        directory = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
+                        for leg in legs:
+                            directory = os.path.join(directory, leg)
+                        date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
+                               'Z'
+                        file = file + '/'
+                    files.append({
+                        "name": file,
+                        "dateModified": date
+                    })
+        return files
