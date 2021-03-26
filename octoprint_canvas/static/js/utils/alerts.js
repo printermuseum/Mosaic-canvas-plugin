@@ -20,13 +20,6 @@ const CanvasAlerts = {
       text: `${username} is now linked to this CANVAS Hub.`
     });
   },
-  userExistsAlready: username => {
-    return swal({
-      type: "info",
-      title: "CANVAS user already linked",
-      text: `${username} is already linked to this CANVAS Hub.`
-    });
-  },
   userInvalidCredentials: () => {
     return swal({
       type: "error",
