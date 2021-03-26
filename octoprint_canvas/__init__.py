@@ -181,17 +181,14 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 #     self.canvas.myShadow.disconnect()
 
             elif "PrintStarted" in event:
-                self.canvas.logger.info("PrintStarted - payload.path = " + payload['path'])
                 self.canvas.mqtt.mqttRouter._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
                 self.canvas.mqtt.mqttRouter._print_job_start_timestamp = time.time()
                 self.canvas.mqtt.mqttRouter._print_job_file_path = payload['path']  # todo: verify
                 self.canvas.mqtt.mqttRouter._print_job_file_size = payload['size']
-                drive = 'device'
-                if payload['origin'] == 'sdcard':
-                    drive = 'printer'
-                local_path = drive + '/' + payload['path']
-                self.canvas.logger.info("local_path = " + local_path)
-                self.canvas.mqtt.mqttRouter._print_job_file_modified = ''  # TODO: set correctly
+                local_path = os.path.join(self.canvas._settings.getBaseFolder('uploads'), payload['path'])
+                timestamp = os.path.getmtime(local_path)
+                self.canvas.mqtt.mqttRouter._print_job_file_modified = datetime.datetime.fromtimestamp(
+                    timestamp).isoformat()[:-3] + 'Z'
                 self.canvas.mqtt.mqttRouter._print_job_file_name = payload['name']
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
             elif "PrintFailed" in event:
@@ -212,7 +209,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             elif "PrintResumed" in event:
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
         except Exception as e:
-            # self._logger.info(e)
+            self.canvas.logger.error(e)
             pass
 
     def loadHubData(self):
