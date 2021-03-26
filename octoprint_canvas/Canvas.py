@@ -209,7 +209,7 @@ class Canvas:
     def _streamFileProgress(self, response, filename, project_id):
         self.logger.debug("Starting stream buffer")
         self.updateUI({
-            "command": "CANVASDownload",
+            "command": "CanvasDownload",
             "data": {
                 "filename": filename,
                 "projectId": project_id
@@ -226,7 +226,7 @@ class Canvas:
             percentage_completion = int((downloaded_bytes / total_bytes) * 100)
             self.logger.info("%s%% downloaded" % percentage_completion)
             self.updateUI({
-                "command": "CANVASDownload",
+                "command": "CanvasDownload",
                 "data": {
                     "current": percentage_completion,
                     "projectId": project_id
@@ -240,7 +240,7 @@ class Canvas:
         filename = zip_file.namelist()[0]
         watched_path = self._settings.global_get_basefolder("watched")
         self.updateUI({
-            "command": "CANVASDownload",
+            "command": "CanvasDownload",
             "data": {
                 "filename": filename,
                 "projectId": project_id

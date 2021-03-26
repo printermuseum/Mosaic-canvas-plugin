@@ -13,12 +13,12 @@ function CanvasViewModel(parameters) {
   self.users = ko.observable([]);
   self.applyTheme = ko.observable();
   self.brand = ko.computed(function () {
-    return self.applyTheme() ? "CANVAS Hub" : "OctoPrint";
+    return self.applyTheme() ? "Canvas Hub" : "OctoPrint";
   });
 
   self.modifyAppearanceVM = () => {
     self.appearance.name.subscribe(function () {
-      if (self.appearance.name() === "CANVAS Hub" || self.appearance.name() === "OctoPrint") {
+      if (self.appearance.name() === "Canvas Hub" || self.appearance.name() === "OctoPrint") {
         self.appearance.name("");
       }
     });
@@ -141,16 +141,16 @@ function CanvasViewModel(parameters) {
   self.handleAWSConnection = data => {
     let textToDisplay = ["", "", ""];
     if (data.data === true) {
-      textToDisplay = ["Connected", "Connected to CANVAS", "Your Hub is properly connected to CANVAS"];
+      textToDisplay = ["Connected", "Connected to Canvas", "Your Hub is properly connected to Canvas"];
     } else {
       textToDisplay[0] = "Not Connected";
-      textToDisplay[1] = "Not connected to CANVAS";
+      textToDisplay[1] = "Not connected to Canvas";
       if (data.reason === "account") {
-        textToDisplay[2] = "No CANVAS accounts linked to this Hub. Please make sure you have at least 1 CANVAS account linked to enable the connection.";
+        textToDisplay[2] = "No Canvas accounts linked to this Hub. Please make sure you have at least 1 Canvas account linked to enable the connection.";
       } else if (data.reason === "server") {
-        textToDisplay[2] = `There seems to be an issue connecting to CANVAS.
+        textToDisplay[2] = `There seems to be an issue connecting to Canvas.
         The plugin will automatically try to re-connect until the connection is re-established.
-        In the meanwhile, please download your CANVAS files manually and upload them to the Hub.`;
+        In the meanwhile, please download your Canvas files manually and upload them to the Hub.`;
       }
     }
     self.connectionStatus(textToDisplay[0]);
@@ -240,7 +240,7 @@ function CanvasViewModel(parameters) {
         case "hubNotRegistered":
           CanvasAlerts.hubNotRegistered();
           break;
-        case "CANVASDownload":
+        case "CanvasDownload":
           if (message.status === "starting") {
             CanvasUI.displayNotification(message.data);
           } else if (message.status === "downloading") {

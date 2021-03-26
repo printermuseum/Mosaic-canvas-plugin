@@ -32,7 +32,7 @@ const CanvasUI = {
     let notification = $(`<li id="${data.projectId}" class="canvas-progress-bar popup-notification">
             <i class="material-icons remove-popup">clear</i>
             <div class="popup-heading">
-              <h6 class="popup-title">CANVAS File Incoming...</h6>
+              <h6 class="popup-title">Canvas File Incoming...</h6>
               <div class="small-loader"></div>
             </div>
             <p class="file-download-name">${data.filename}</p>
@@ -108,7 +108,7 @@ const CanvasUI = {
       .find(`.canvas-progress-bar .file-download-name:contains("${filename}")`)
       .siblings(".popup-heading")
       .children(".popup-title")
-      .text("CANVAS File Added")
+      .text("Canvas File Added")
       .hide()
       .fadeIn(200);
     $("body")
@@ -137,7 +137,7 @@ const CanvasUI = {
   loadingOverlay: (condition, status) => {
     if (condition) {
       if (status === "addUser") {
-        message = `<h1 class="loading-overlay-message">Linking CANVAS account...</h1>`;
+        message = `<h1 class="loading-overlay-message">Linking Canvas account...</h1>`;
       }
       $("body").append(`<div class="loading-overlay-container"><div class="loader"></div>
       ${message}

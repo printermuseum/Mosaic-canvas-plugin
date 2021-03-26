@@ -1,6 +1,6 @@
 # CANVAS PLUGIN
 
-This OctoPrint plugin enables connection and communication between OctoPrint and [CANVAS](https://canvas3d.io/).
+This OctoPrint plugin enables connection and communication between OctoPrint and [Canvas](https://canvas3d.io/).
 
 ## Installing
 
@@ -10,17 +10,17 @@ On your OctoPrint server, manually install this plugin via the Plugin Manager us
 
 ## Functionalities
 
-### 1. Connect CANVAS accounts to OctoPrint
+### 1. Connect Canvas accounts to OctoPrint
 
-![CANVAS USER ADDED](./extras/CANVAS_HUB_USER_ADDED.png)
+![Canvas user added](extras/CanvasUserAdded.png)
 
-### 2. Send files from CANVAS...
+### 2. Send files from Canvas...
 
-![CANVAS SCREENSHOT](./extras/CANVAS_SCREENSHOT.png)
+![Canvas file sending](extras/CanvasFileSending.png)
 
 ### 3. To OctoPrint
 
-![CANVAS FILE RECEIVED](./extras/CANVAS_HUB_FILE_ADDED.png)
+![Canvas file received](extras/CanvasFileReceived.png)
 
 ## Authors
 
