@@ -273,7 +273,7 @@ class Router:
                         "data": self.hub_yaml["canvas-user"]
                     })
                 elif msg["type"] == "ACCOUNT_UNLINKED":
-                    self.hub_yaml["canvas-user"] = msg["payload"]
+                    self.hub_yaml["canvas-user"] = {}
                     self._updateYAMLInfo()
                     self.plugin.canvas.updateUI({
                         "command": "UserDeleted",
