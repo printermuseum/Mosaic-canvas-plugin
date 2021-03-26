@@ -182,7 +182,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
             elif "PrintStarted" in event:
                 self.canvas.mqtt.mqttRouter._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
-                self.canvas.mqtt.mqttRouter._print_job_start_timestamp = time.time()
                 self.canvas.mqtt.mqttRouter._print_job_file_path = payload['path']  # todo: verify
                 self.canvas.mqtt.mqttRouter._print_job_file_size = payload['size']
                 local_path = os.path.join(self.canvas._settings.getBaseFolder('uploads'), payload['path'])
