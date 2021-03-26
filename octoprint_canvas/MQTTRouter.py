@@ -37,6 +37,7 @@ class Router:
         self.logger = plugin.logger
         self._startBroadcastStateThread()
         self._startStateWatcherThread()
+        self._most_recent_broadcast_state = {}
         self._print_job_start_time = ''
         self._print_job_start_timestamp = 0
         self._print_job_file_path = ''
@@ -84,13 +85,32 @@ class Router:
     def _watch_state(self):
         time.sleep(5)
         while True:
-            state = self._get_state()
             time.sleep(2)
             new_state = self._get_state()
-            result = list(diff(state, new_state))
-            if list(result):
-                self.logger.info('state changed: ' + str(list(result)))
-                self.broadcast_counter = -1
+            result = list(diff(self._most_recent_broadcast_state, new_state))
+            if result:
+                has_significant_change = False
+                for item in result:
+                    type, path, change = item
+                    before_value, after_value = change
+                    if type != 'change':
+                        has_significant_change = True
+                        break
+                    path_str = '.'.join(str(x) for x in path)
+                    if path_str == 'printer.data.temperature.nozzle.0.actual':
+                        if abs(before_value - after_value) > 1:
+                            has_significant_change = True
+                            break
+                    elif path_str == 'printer.job.progress':
+                        if abs(before_value - after_value) > 0.1:
+                            has_significant_change = True
+                            break
+                    else:
+                        has_significant_change = True
+                        break
+                if has_significant_change:
+                    self.logger.info('state changed significantly: ' + str(result))
+                    self.broadcast_counter = -1
 
     def _broadcast_state(self):
         time.sleep(5)
@@ -100,8 +120,8 @@ class Router:
             if count == 0 or self._check_kth_power(count, 5):
                 self.logger.info("broadcasting state - " + str(count) + 's')
                 state = self._get_state()
-                if "mqtt" in self.hub_yaml:
-                    broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
+                broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
+                self._most_recent_broadcast_state = state
                 response_msg = {
                     "header": {
                         "originID": "simcoe",
