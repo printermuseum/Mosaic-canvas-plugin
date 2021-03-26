@@ -102,15 +102,9 @@ class MQTT:
                 self.logger.error("message:{}".format(str(e)))
                 traceback.print_exc(file=sys.stdout)
 
-    def mqtt_disconnect(self, force=False, incl_lwt=True, lwt=None):
+    def mqtt_disconnect(self, force=False):
         if self._mqtt is None:
             return
-
-        if incl_lwt:
-            if lwt is None:
-                lwt = self._get_topic("lw")
-            if lwt:
-                self._mqtt.publish(lwt, self._get_alive_message(False), qos=0, retain=self.retain)
 
         self._mqtt.loop_stop()
 
