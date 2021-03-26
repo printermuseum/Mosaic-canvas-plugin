@@ -349,7 +349,6 @@ class Router:
                 pass
             elif topic == '/printer/start':
                 path = msg["payload"]["query"]["path"]
-                path = msg["payload"]["query"]["path"]
                 legs = path.split('/')
                 legs = legs[1:]
                 local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
