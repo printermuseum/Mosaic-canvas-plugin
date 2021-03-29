@@ -35,6 +35,7 @@ class MQTT:
         self.clean_session = ''
         self.health_topic = ''
         self.client_id = ''
+        self.on_connection_status_change = None
         try:
             if "mqtt" in self.hub_yaml:
                 self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
@@ -218,6 +219,8 @@ class MQTT:
         if subbed_topics:
             self._mqtt.subscribe(subbed_topics)
         self._mqtt_connected = True
+        if self.on_connection_status_change is not None:
+            self.on_connection_status_change(self._mqtt_connected)
 
     def _on_mqtt_disconnect(self, client, userdata, rc):
         if not client == self._mqtt:
@@ -230,6 +233,8 @@ class MQTT:
             self.logger.info("Disconnected from mqtt broker")
 
         self._mqtt_connected = False
+        if self.on_connection_status_change is not None:
+            self.on_connection_status_change(self._mqtt_connected)
 
     def _on_mqtt_message(self, client, userdata, msg):
         if (sys.version_info[:3]) > (3, 0):
