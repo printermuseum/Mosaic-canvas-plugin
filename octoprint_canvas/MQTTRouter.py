@@ -37,8 +37,8 @@ class Router:
         self.logger = plugin.logger
         self._startBroadcastStateThread()
         self._startStateWatcherThread()
+        self._most_recent_broadcast_state = {}
         self._print_job_start_time = ''
-        self._print_job_start_timestamp = 0
         self._print_job_file_path = ''
         self._print_job_file_size = ''
         self._print_job_file_modified = ''
@@ -47,7 +47,6 @@ class Router:
         self._fan_state = 0
         self._print_job_status_name = ''
         self._activeSetupId = ''
-        self._estimated_print_time = ''
         self._filament_length = ''
         self.palette_connected = False
         self.broadcast_counter = 0
@@ -84,13 +83,32 @@ class Router:
     def _watch_state(self):
         time.sleep(5)
         while True:
-            state = self._get_state()
             time.sleep(2)
             new_state = self._get_state()
-            result = list(diff(state, new_state))
-            if list(result):
-                self.logger.info('state changed: ' + str(list(result)))
-                self.broadcast_counter = -1
+            result = list(diff(self._most_recent_broadcast_state, new_state))
+            if result:
+                has_significant_change = False
+                for item in result:
+                    type, path, change = item
+                    before_value, after_value = change
+                    if type != 'change':
+                        has_significant_change = True
+                        break
+                    path_str = '.'.join(str(x) for x in path)
+                    if path_str == 'printer.data.temperature.nozzle.0.actual':
+                        if abs(before_value - after_value) > 1:
+                            has_significant_change = True
+                            break
+                    elif path_str == 'printer.job.progress':
+                        if abs(before_value - after_value) > 0.1:
+                            has_significant_change = True
+                            break
+                    else:
+                        has_significant_change = True
+                        break
+                if has_significant_change:
+                    self.logger.info('state changed significantly: ' + str(result))
+                    self.broadcast_counter = -1
 
     def _broadcast_state(self):
         time.sleep(5)
@@ -100,8 +118,8 @@ class Router:
             if count == 0 or self._check_kth_power(count, 5):
                 self.logger.info("broadcasting state - " + str(count) + 's')
                 state = self._get_state()
-                if "mqtt" in self.hub_yaml:
-                    broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
+                broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
+                self._most_recent_broadcast_state = state
                 response_msg = {
                     "header": {
                         "originID": "simcoe",
@@ -116,19 +134,24 @@ class Router:
             time.sleep(1)
 
     def _get_state(self):
-        job_time = 0
-        time_remaining = ''
+        progress_percent = 0
+        time_remaining = 0
+        time_total = 0
         try:
-            if self._print_job_start_timestamp != 0:
-                job_time = (time.time() - self._print_job_start_timestamp)
+            data = self._printer.get_current_data()
             job = self._printer.get_current_job()
-            if "estimatedPrintTime" in job:
-                self._estimated_print_time = job['estimatedPrintTime']
-                time_remaining = self._estimated_print_time - job_time
-            if "filament" in job:
+
+            if ((data is not None) and ('progress' in data)
+                    and (data['progress']['printTime'] is not None)
+                    and (data['progress']['printTimeLeft'] is not None)):
+                progress_percent = data['progress']['completion']
+                time_elapsed = data['progress']['printTime']
+                time_remaining = data['progress']['printTimeLeft']
+                time_total = time_elapsed + time_remaining
+            if (job is not None) and ('filament' in job) and ('tool0' in job['filament']):
                 self._filament_length = job['filament']['tool0']['length']
         except Exception as e:
-            pass
+            self.logger.error('error reading job: ' + str(e))
         try:
             get_temps = self._printer.get_current_temperatures()
             if get_temps != {}:
@@ -195,7 +218,7 @@ class Router:
                     },
                     "job": {
                         "name": self._print_job_file_name,
-                        "progress": 0,
+                        "progress": progress_percent,  # todo: round this or handle jitter?
                         "time": {
                             "start": self._print_job_start_time,
                             "finish": ""
@@ -212,7 +235,7 @@ class Router:
                             }
                         },
                         "data": {
-                            "time": self._estimated_print_time,
+                            "time": time_total,
                             "timeRemaining": time_remaining,
                             "filament": {
                                 "length": self._filament_length,
@@ -349,7 +372,6 @@ class Router:
                 pass
             elif topic == '/printer/start':
                 path = msg["payload"]["query"]["path"]
-                path = msg["payload"]["query"]["path"]
                 legs = path.split('/')
                 legs = legs[1:]
                 local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
@@ -357,7 +379,6 @@ class Router:
                     local_path = os.path.join(local_path, leg)
                 self._printer.select_file(local_path, sd=False, printAfterSelect=True)
                 self._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
-                self._print_job_start_timestamp = time.time()
                 self._print_job_file_path = path
                 self._print_job_file_size = os.path.getsize(local_path)
                 timestamp = os.path.getmtime(local_path)
@@ -371,12 +392,6 @@ class Router:
                 pass
             elif topic == '/printer/cancel':
                 self._printer.cancel_print()
-                self._print_job_start_time = ''
-                self._print_job_file_path = ''
-                self._print_job_file_size = ''
-                self._print_job_file_modified = ''
-                self._print_job_file_name = ''
-                self._print_job_status_name = ''
                 pass
             elif topic == '/printer/pause':
                 printer_state = self._printer.get_state_id()
