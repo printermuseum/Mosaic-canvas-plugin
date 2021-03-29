@@ -12,7 +12,6 @@ from dotenv import load_dotenv
 from io import BytesIO, open  # for Python 2 & 3
 from future.utils import listvalues, lmap  # for Python 2 & 3
 from . import constants
-from . import Shadow
 from . import PaletteComm
 import jwt
 try:
@@ -98,6 +97,8 @@ class Canvas:
                 self.logger.debug("No serial-number found")
                 name = str(randrange(1000)) + \
                     yaml.load(self._settings.config_yaml)["server"]["secretKey"]
+                #todo: dont use secret key as name
+                #todo: generate a timestamped version and add a salt param to ensure uniqueness
                 payload = {
                     "name": name,
                     "type": "canvas-hub",
