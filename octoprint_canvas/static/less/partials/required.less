@@ -37,71 +37,8 @@
   }
 
   .connection-status-line {
+    margin: 0;
     font-weight: 400;
-    display: flex;
-    align-items: center;
-
-    p {
-      margin: 0;
-    }
-
-    .connection-info-container {
-      margin-left: 2.5px;
-      position: relative;
-      display: flex;
-
-      .connection-info-icon {
-        font-size: 17px;
-        line-height: 20px;
-        cursor: pointer;
-      }
-      .connection-info-text {
-        display: none;
-        flex-direction: column;
-        position: absolute;
-        width: 250px;
-        left: 35px;
-        top: -30px;
-        background-color: @color-1;
-        border: 1px solid @color-6;
-        border-radius: 3px;
-        padding: 10px;
-
-        &::after,
-        &::before {
-          content: "";
-          position: absolute;
-          display: block;
-          right: 100%;
-          width: 0;
-          height: 0;
-          border-style: solid;
-        }
-
-        // fill
-        &::after {
-          top: 29px;
-          border-color: transparent @color-1 transparent transparent;
-          border-width: 10px;
-        }
-
-        // border
-        &::before {
-          top: 28px;
-          border-color: transparent @color-6 transparent transparent;
-          border-width: 11px;
-        }
-
-        .connection-info-heading {
-          margin: 0 0 3px 0;
-          font-size: 15px;
-        }
-
-        .connection-info-body {
-          font-size: 13px;
-        }
-      }
-    }
   }
 }
 

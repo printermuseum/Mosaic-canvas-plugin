@@ -49,6 +49,7 @@ class Canvas:
         if "mqtt" in self.hub_yaml and "broker" in self.hub_yaml["mqtt"] and "endpoint" in \
                 self.hub_yaml["mqtt"]["broker"]:
             self.mqtt = MQTT.MQTT(plugin)
+            self.mqtt.on_connection_status_change = self.updateIotConnectionOnUI
             self.mqtt.mqtt_connect()
 
     ##############
@@ -199,14 +200,28 @@ class Canvas:
                 time.sleep(30)
 
     def updateUsersOnUI(self):
-        # make a list of usernames
+        self.logger.info('updating usernames in UI')
+        users = []
         if ("canvas-user" in self.hub_yaml
                 and "username" in self.hub_yaml["canvas-user"]):
-            self.logger.info('found user data, updating UI')
-            self.updateUI({
-                "command": "UpdateLinkedUsers",
-                "data": self.hub_yaml["canvas-user"]["username"],
-            })
+            users = [{
+                "username": self.hub_yaml["canvas-user"]["username"]
+            }]
+        self.updateUI({
+            "command": "UpdateLinkedUsers",
+            "data": {
+                "users": users
+            },
+        })
+
+    def updateIotConnectionOnUI(self, connected):
+        self.logger.info('updating IoT connection status in UI')
+        self.updateUI({
+            "command": "UpdateLinkedUsers",
+            "data": {
+                "iotConnected": connected
+            },
+        })
 
     def _streamFileProgress(self, response, filename, project_id):
         self.logger.debug("Starting stream buffer")

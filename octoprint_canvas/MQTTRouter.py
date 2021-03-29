@@ -272,13 +272,17 @@ class Router:
                     # show Account Linked modal after adding user to YAML
                     self.plugin.canvas.updateUI({
                         "command": "AccountLinked",
-                        "data": self.hub_yaml["canvas-user"]["username"]
+                        "data": {
+                            "username": self.hub_yaml["canvas-user"]["username"]
+                        }
                     })
                 elif msg["type"] == "ACCOUNT_UNLINKED":
                     # show Account Unlinked modal before removing user from YAML
                     self.plugin.canvas.updateUI({
                         "command": "AccountUnlinked",
-                        "data": self.hub_yaml["canvas-user"]["username"]
+                        "data": {
+                            "username": self.hub_yaml["canvas-user"]["username"]
+                        }
                     })
                     self.hub_yaml["canvas-user"] = {}
                     self._updateYAMLInfo()

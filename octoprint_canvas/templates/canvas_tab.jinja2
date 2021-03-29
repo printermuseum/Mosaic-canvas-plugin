@@ -2,43 +2,43 @@
     <div class="distance">
         <div class="row">
             <h1>Canvas</h1>
-            <div class="connection-status-line">
-                <p>
-                    <span>Connection Status: </span>
-                    <span id="connection-state-msg-canvas" class="text-muted"
-                          data-bind="text: connectionStatus, style: { color: connectionStatus() === 'Connected' ? '#17a078' : '#fe4141' }"></span>
+            <p class="connection-status-line">
+                <span>Connection Status: </span>
+                <span id="connection-state-msg-canvas" class="text-muted"
+                      data-bind="text: iotConnected ? 'Connected' : 'Not connected', style: { color: iotConnected ? '#17a078' : '#fe4141' }"></span>
+            </p>
+            <div data-bind="visible: !iotConnected">
+                <p class="connection-status-line">
+                    There seems to be an issue connecting to Canvas.
                 </p>
-                <div class="connection-info-container">
-                    <i class="material-icons connection-info-icon"
-                       data-bind="click: toggleStatusInfo">info_outline</i>
-                    <div class="connection-info-text">
-                        <h6 class="connection-info-heading"
-                            data-bind="text: connectionInfoHeading"></h6>
-                        <div class="connection-info-body"><p
-                                data-bind="text: connectionInfoBody"></p></div>
-                    </div>
+                <p class="connection-status-line">
+                    The plugin will automatically try to re-connect until the connection is re-established.
+                </p>
+                <p class="connection-status-line">
+                    In the meanwhile, please download your Canvas files manually and upload them to the Hub.
+                </p>
+            </div>
+        </div>
+        <div data-bind="visible: users">
+            <div class="row" data-bind="visible: users().length > 0">
+                <h1>Link a Canvas Account</h1>
+                <div class="row form-row">
+                    <form class="add-user" data-bind="submit: addUser">
+                        <button class="btn btn-primary connect-canvas-button">Get activation code</button>
+                        <h5><a class="canvas-register" target="_blank" href="https://canvas3d.io/">Don't
+                            have an account?</a></h5>
+                    </form>
                 </div>
             </div>
-        </div>
-        <hr>
-        <div class="row" data-bind="visible: users().length > 0">
-            <h1>Link a Canvas Account</h1>
-            <div class="row form-row">
-                <form class="add-user" data-bind="submit: addUser">
-                    <button class="btn btn-primary connect-canvas-button">Get activation code</button>
-                    <h5><a class="canvas-register" target="_blank" href="https://canvas3d.io/">Don't
-                        have an account?</a></h5>
-                </form>
+            <div class="row" data-bind="visible: users().length > 0">
+                <h1>Linked Canvas Account</h1>
+                <ul class="linked-accounts" data-bind="foreach: users">
+                    <li class="linked-canvas-user">
+                        <i class="material-icons md-18">person</i>
+                        <span class="username" data-bind="text: username"></span>
+                    </li>
+                </ul>
             </div>
-        </div>
-        <div class="row" data-bind="visible: users().length > 0">
-            <h1>Linked Canvas Account</h1>
-            <ul class="linked-accounts" data-bind="foreach: users">
-                <li class="linked-canvas-user">
-                    <i class="material-icons md-18">person</i>
-                    <span class="username" data-bind="text: username"></span>
-                </li>
-            </ul>
         </div>
     </div>
 </div>

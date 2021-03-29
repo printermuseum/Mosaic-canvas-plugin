@@ -5,10 +5,9 @@ function CanvasViewModel(parameters) {
   self.appearance = parameters[1];
   self.files = parameters[2];
 
-  self.connectionStatus = ko.observable();
-  self.connectionInfoHeading = ko.observable();
-  self.connectionInfoBody = ko.observable();
-  self.users = ko.observable([]);
+  self.iotConnected = ko.observable(false);
+  self.users = ko.observable(null);
+
   self.applyTheme = ko.observable();
   self.brand = ko.computed(function () {
     return self.applyTheme() ? "Canvas Hub" : "OctoPrint";
@@ -133,30 +132,6 @@ function CanvasViewModel(parameters) {
     })
   };
 
-  self.handleAWSConnection = data => {
-    let textToDisplay = ["", "", ""];
-    if (data.data === true) {
-      textToDisplay = ["Connected", "Connected to Canvas", "Your Hub is properly connected to Canvas"];
-    } else {
-      textToDisplay[0] = "Not Connected";
-      textToDisplay[1] = "Not connected to Canvas";
-      if (data.reason === "account") {
-        textToDisplay[2] = "No Canvas accounts linked to this Hub. Please make sure you have at least 1 Canvas account linked to enable the connection.";
-      } else if (data.reason === "server") {
-        textToDisplay[2] = `There seems to be an issue connecting to Canvas.
-        The plugin will automatically try to re-connect until the connection is re-established.
-        In the meanwhile, please download your Canvas files manually and upload them to the Hub.`;
-      }
-    }
-    self.connectionStatus(textToDisplay[0]);
-    self.connectionInfoHeading(textToDisplay[1]);
-    self.connectionInfoBody(textToDisplay[2]);
-  };
-
-  self.toggleStatusInfo = () => {
-    $(".connection-info-text").toggle(50);
-  };
-
   self.toggleTheme = condition => {
     let applyTheme = self.settings.settings.plugins.canvas.applyTheme();
 
@@ -215,21 +190,20 @@ function CanvasViewModel(parameters) {
     console.log(message);
     if (pluginIdent === "canvas") {
       switch (message.command) {
+        case "UpdateIotConnection":
+          self.iotConnected(message.data.iotConnected);
+          break;
         case "DeviceRegistrationError":
           CanvasAlerts.DeviceRegistrationError();
           break;
         case "UpdateLinkedUsers":
-          console.log('message', message);
-          self.users([{ username: message.data }]);
+          self.users(message.data.users);
           break;
         case "AccountLinked":
           CanvasAlerts.userAddedSuccess(message.data.username);
           break;
         case "AccountUnlinked":
           CanvasAlerts.userDeletedSuccess(message.data.username);
-          break;
-        case "AWS":
-          self.handleAWSConnection(message);
           break;
         case "CanvasDownload":
           if (message.status === "starting") {
