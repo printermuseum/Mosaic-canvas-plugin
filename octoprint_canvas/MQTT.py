@@ -20,7 +20,7 @@ yaml.default_flow_style = False
 
 
 class MQTT:
-    def __init__(self, plugin):
+    def __init__(self, plugin, downloadPrintFiles):
         self._mqtt = None
         self.logger = plugin.logger
         self._mqtt_connected = False
@@ -51,7 +51,7 @@ class MQTT:
                 self.client_id = self.get_hub_yaml()["canvas-hub"]["clientId"]
         except KeyError as keyError:
             print('keyError: ', keyError)
-        self.mqttRouter = MQTTRouter.Router(self, plugin)
+        self.mqttRouter = MQTTRouter.Router(self, plugin, downloadPrintFiles)
 
     def mqtt_connect(self):
         if self.broker_endpoint is None:

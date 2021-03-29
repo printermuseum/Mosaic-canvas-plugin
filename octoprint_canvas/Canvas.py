@@ -52,7 +52,7 @@ class Canvas:
         if ("mqtt" in self.get_hub_yaml()
                 and "broker" in self.get_hub_yaml()["mqtt"]
                 and "endpoint" in self.get_hub_yaml()["mqtt"]["broker"]):
-            self.mqtt = MQTT.MQTT(plugin)
+            self.mqtt = MQTT.MQTT(plugin, self.downloadPrintFiles)
             self.mqtt.on_connection_status_change = self.onMqttConnectionChange
             self.mqtt.mqtt_connect()
 
@@ -217,13 +217,12 @@ class Canvas:
             },
         })
 
-    def _streamFileProgress(self, response, filename, project_id):
+    def _streamFileProgress(self, response, filename):
         self.logger.debug("Starting stream buffer")
         self.updateUI({
             "command": "CanvasDownload",
             "data": {
-                "filename": filename,
-                "projectId": project_id
+                "filename": filename
             },
             "status": "starting"
         })
@@ -239,22 +238,20 @@ class Canvas:
             self.updateUI({
                 "command": "CanvasDownload",
                 "data": {
-                    "current": percentage_completion,
-                    "projectId": project_id
+                    "filename": filename,
+                    "progress": percentage_completion
                 },
                 "status": "downloading"
             }, False)
         return buffer
 
-    def _extractZipfile(self, buffer_file, project_id):
+    def _extractZipfile(self, buffer_file, name):
         zip_file = zipfile.ZipFile(buffer_file)
-        filename = zip_file.namelist()[0]
         watched_path = self._settings.global_get_basefolder("watched")
         self.updateUI({
             "command": "CanvasDownload",
             "data": {
-                "filename": filename,
-                "projectId": project_id
+                "filename": name
             },
             "status": "received"
         })
@@ -385,16 +382,12 @@ class Canvas:
             self.updateUI({"command": "DeviceRegistrationError"})
             raise Exception(constants.HUB_NOT_REGISTERED)
 
-    def downloadPrintFiles(self, data):
-        project_id = data["projectId"]
-        url = "https://slice." + BASE_URL_API + "projects/" + project_id + "/download"
-        headers = self._getAuthorizationHeader()
-        filename = data["filename"]
+    def downloadPrintFiles(self, s3url, name):
         try:
             self.logger.debug("Starting download")
-            response = requests.get(url, headers=headers, stream=True)
-            downloaded_file = self._streamFileProgress(response, filename, project_id)
-            self._extractZipfile(downloaded_file, project_id)
+            response = requests.get(s3url, stream=True)
+            downloaded_file = self._streamFileProgress(response, name)
+            self._extractZipfile(downloaded_file, name)
         except requests.exceptions.RequestException as e:
             self.logger.error(e)
 

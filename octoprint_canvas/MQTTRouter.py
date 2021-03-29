@@ -21,10 +21,11 @@ yaml = YAML(typ="safe")
 yaml.default_flow_style = False
 
 class Router:
-    def __init__(self, mqtt, plugin):
+    def __init__(self, mqtt, plugin, downloadPrintFiles):
         self.get_hub_yaml = plugin.get_hub_yaml
         self.replace_hub_yaml = plugin.replace_hub_yaml
         self.save_hub_yaml = plugin.save_hub_yaml
+        self.downloadPrintFiles = downloadPrintFiles
         self.device_id = ''
         if "device" in  self.get_hub_yaml()["canvas-hub"] and \
                 "id" in self.get_hub_yaml()["canvas-hub"]["device"]:
@@ -434,10 +435,11 @@ class Router:
                     path = msg["payload"]["query"]["path"]
                 method = msg["payload"]["method"]
                 if method == 'put':
+                    name = ""
+                    if "name" in msg["payload"]["query"]:
+                        name = msg["payload"]["query"]["name"]
                     if "s3path" in msg["payload"]["query"]:
-                        r = requests.get(msg["payload"]["query"]['s3path'])
-                        z = zipfile.ZipFile(io.BytesIO(r.content))
-                        z.extractall(os.path.join(self.plugin._settings.getBaseFolder('uploads')))
+                        self.downloadPrintFiles(msg["payload"]["query"]["s3path"], name)
                         response_status = 200
                         response_body = {
                             path: path

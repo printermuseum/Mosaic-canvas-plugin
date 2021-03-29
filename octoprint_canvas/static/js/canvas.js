@@ -208,11 +208,11 @@ function CanvasViewModel(parameters) {
           break;
         case "CanvasDownload":
           if (message.status === "starting") {
-            CanvasUI.displayNotification(message.data);
+            CanvasUI.startDownload(message.data.filename);
           } else if (message.status === "downloading") {
-            CanvasUI.updateDownloadProgress(message.data);
+            CanvasUI.updateDownloadProgress(message.data.filename, message.data.progress);
           } else if (message.status === "received") {
-            CanvasUI.updateFileReceived(message.data);
+            CanvasUI.updateFileReceived(message.data.filename);
           }
           break;
         case "importantUpdate":
