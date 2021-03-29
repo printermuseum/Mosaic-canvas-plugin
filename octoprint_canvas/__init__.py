@@ -31,6 +31,10 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                    octoprint.plugin.EventHandlerPlugin,
                    octoprint.plugin.SettingsPlugin):
 
+    def __init__(self):
+        self.hub_yaml = None
+        self.logger = None
+
     # STARTUPPLUGIN
     def on_after_startup(self):
         mosaic_log = os.path.join(self._settings.getBaseFolder('logs'), 'mosaic.log')
@@ -189,52 +193,8 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             elif "PrintResumed" in event:
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
         except Exception as e:
-            self.logger.error(e)
-            pass
-
-    def loadHubData(self):
-        hub_dir_path = os.path.expanduser('~') + "/.mosaicdata"
-        hub_file_path = hub_dir_path + "/canvas-hub-data.yml"
-
-        # if /.mosaicdata doesn't exist yet, make the directory
-        if not os.path.exists(hub_dir_path):
-            os.mkdir(hub_dir_path)
-
-        # if the YML file doesn't exist, make the file
-        if not os.path.isfile(hub_file_path):
-            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
-
-        # access yaml file with all the info
-        hub_yaml = self._loadYAMLFile(hub_file_path)
-
-        # if the yaml file is somehow empty
-        if not hub_yaml:
-            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
-            hub_yaml = self._loadYAMLFile(hub_file_path)
-
-        # for compatibility with older hub zero, if the yaml file doesn't have a "canvas-users" key
-        if not "canvas-user" in hub_yaml and all(key in hub_yaml for key in ("canvas-hub", "versions")):
-            hub_yaml["canvas-user"] = {}
-            self._writeYAMLFile(hub_file_path, hub_yaml)
-            hub_yaml = self._loadYAMLFile(hub_file_path)
-
-        # if, for some reason, yaml file is still missing a property
-        if not all(key in hub_yaml for key in ("canvas-user", "canvas-hub", "versions")):
-            self.logger.info("Resetting YAML file to default")
-            self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
-            hub_yaml = self._loadYAMLFile(hub_file_path)
-
-        return hub_yaml
-
-    def _writeFile(self, path, content):
-        data = open(path, "w")
-        data.write(content)
-        data.close()
-
-    def _readFile(self, path):
-        data = open(path, "r")
-        data.read()
-        data.close()
+            if self.logger:
+                self.logger.error(e)
 
     def _loadYAMLFile(self, yaml_file_path):
         yaml_file = open(yaml_file_path, "r")
@@ -250,6 +210,58 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
     def _updateYAMLInfo(self):
         hub_data_path = os.path.expanduser('~') + "/.mosaicdata/canvas-hub-data.yml"
         self._writeYAMLFile(hub_data_path, self.hub_yaml)
+
+    def get_hub_yaml(self):
+        if not self.hub_yaml:
+            hub_dir_path = os.path.expanduser('~') + "/.mosaicdata"
+            hub_file_path = hub_dir_path + "/canvas-hub-data.yml"
+
+            # if /.mosaicdata doesn't exist yet, make the directory
+            if not os.path.exists(hub_dir_path):
+                os.mkdir(hub_dir_path)
+
+            # if the YML file doesn't exist, make the file
+            if not os.path.isfile(hub_file_path):
+                self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
+
+            # access yaml file with all the info
+            self.hub_yaml = self._loadYAMLFile(hub_file_path)
+
+            # if the yaml file is somehow empty
+            if not self.hub_yaml:
+                self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
+                self.hub_yaml = self._loadYAMLFile(hub_file_path)
+
+            # for compatibility with older hub zero, if the yaml file doesn't have a "canvas-users" key
+            if not "canvas-user" in self.hub_yaml and all(key in self.hub_yaml for key in ("canvas-hub", "versions")):
+                self.hub_yaml["canvas-user"] = {}
+                self._writeYAMLFile(hub_file_path, self.hub_yaml)
+                hub_yaml = self._loadYAMLFile(hub_file_path)
+
+            # if, for some reason, yaml file is still missing a property
+            if not all(key in self.hub_yaml for key in ("canvas-user", "canvas-hub", "versions")):
+                self.logger.info("Resetting YAML file to default")
+                self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
+                hub_yaml = self._loadYAMLFile(hub_file_path)
+
+        return self.hub_yaml
+
+    def replace_hub_yaml(self, data):
+        self.hub_yaml = data
+        self._updateYAMLInfo()
+
+    def save_hub_yaml(self):
+        self._updateYAMLInfo()
+
+    def _writeFile(self, path, content):
+        data = open(path, "w")
+        data.write(content)
+        data.close()
+
+    def _readFile(self, path):
+        data = open(path, "r")
+        data.read()
+        data.close()
 
     def setup_logger(self, name, log_file, level=logging.DEBUG):
         formatter = logging.Formatter(

@@ -25,7 +25,9 @@ class MQTT:
         self.logger = plugin.logger
         self._mqtt_connected = False
         self.logger.debug("self._mqtt_connected = " + str(self._mqtt_connected))
-        self.hub_yaml = plugin.loadHubData()
+        self.get_hub_yaml = plugin.get_hub_yaml
+        self.replace_hub_yaml = plugin.replace_hub_yaml
+        self.save_hub_yaml = plugin.save_hub_yaml
         self._mqtt_subscriptions = []
         self._mqtt_publish_queue = deque()
         self._mqtt_subscribe_queue = deque()
@@ -38,33 +40,18 @@ class MQTT:
         self.client_id = ''
         self.on_connection_status_change = None
         try:
-            if "mqtt" in self.hub_yaml:
-                self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
-                self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
-                self.retain = self.hub_yaml["mqtt"]["broker"]["retain"]
-                self.clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
-                self.health_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["healthTopic"]
+            if "mqtt" in self.get_hub_yaml():
+                self.broker_endpoint = self.get_hub_yaml()["mqtt"]["broker"]["endpoint"]
+                self.broker_port = self.get_hub_yaml()["mqtt"]["broker"]["port"]
+                self.retain = self.get_hub_yaml()["mqtt"]["broker"]["retain"]
+                self.clean_session = self.get_hub_yaml()["mqtt"]["broker"]["cleanSession"]
+                self.health_topic = self.get_hub_yaml()["mqtt"]["topics"]["broadcasts"]["healthTopic"]
 
-            if "canvas-hub" in self.hub_yaml:
-                self.client_id = self.hub_yaml["canvas-hub"]["clientId"]
+            if "canvas-hub" in self.get_hub_yaml():
+                self.client_id = self.get_hub_yaml()["canvas-hub"]["clientId"]
         except KeyError as keyError:
             print('keyError: ', keyError)
         self.mqttRouter = MQTTRouter.Router(self, plugin)
-
-    def _loadYAMLFile(self, yaml_file_path):
-        yaml_file = open(yaml_file_path, "r")
-        yaml_data = yaml.load(yaml_file)
-        yaml_file.close()
-        return yaml_data
-
-    def _writeYAMLFile(self, yaml_file_path, data):
-        yaml_file = open(yaml_file_path, "w")
-        yaml.dump(data, yaml_file)
-        yaml_file.close()
-
-    def _updateYAMLInfo(self):
-        test_data_path = os.path.expanduser('~') + "/.mosaicdata/canvas-hub-data.yml"
-        self._writeYAMLFile(test_data_path, self.hub_yaml)
 
     def mqtt_connect(self):
         if self.broker_endpoint is None:
@@ -73,17 +60,17 @@ class MQTT:
 
         if self._mqtt is None:
             try:
-                if "mqtt" in self.hub_yaml:
+                if "mqtt" in self.get_hub_yaml():
                     self.logger.debug(" found mqtt in yaml")
-                    self.broker_endpoint = self.hub_yaml["mqtt"]["broker"]["endpoint"]
-                    self.broker_port = self.hub_yaml["mqtt"]["broker"]["port"]
-                    self.retain = self.hub_yaml["mqtt"]["broker"]["retain"]
-                    self.clean_session = self.hub_yaml["mqtt"]["broker"]["cleanSession"]
-                    self.health_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["healthTopic"]
+                    self.broker_endpoint = self.get_hub_yaml()["mqtt"]["broker"]["endpoint"]
+                    self.broker_port = self.get_hub_yaml()["mqtt"]["broker"]["port"]
+                    self.retain = self.get_hub_yaml()["mqtt"]["broker"]["retain"]
+                    self.clean_session = self.get_hub_yaml()["mqtt"]["broker"]["cleanSession"]
+                    self.health_topic = self.get_hub_yaml()["mqtt"]["topics"]["broadcasts"]["healthTopic"]
 
-                if "canvas-hub" in self.hub_yaml and "clientId" in self.hub_yaml["canvas-hub"]:
+                if "canvas-hub" in self.get_hub_yaml() and "clientId" in self.get_hub_yaml()["canvas-hub"]:
                     self.logger.debug("found client id")
-                    self.client_id = self.hub_yaml["canvas-hub"]["clientId"]
+                    self.client_id = self.get_hub_yaml()["canvas-hub"]["clientId"]
                 self._mqtt = mqtt.Client(client_id=self.client_id, clean_session=self.clean_session)
                 self._mqtt.tls_set_context(context=self._ssl_alpn())
                 self._mqtt.will_set(self.health_topic, self._get_alive_message(False), qos=0, retain=self.retain)
@@ -214,7 +201,7 @@ class MQTT:
                 pass
 
         # subscribe to topics
-        subbed_topics = self.hub_yaml["mqtt"]["topics"]["requests"]
+        subbed_topics = self.get_hub_yaml()["mqtt"]["topics"]["requests"]
         subbed_topics = list(subbed_topics.values())
         subbed_topics = list(map(lambda t: (t, 0), {topic for topic in subbed_topics}))
         if subbed_topics:
@@ -259,14 +246,14 @@ class MQTT:
                     self.logger.exception("Error while calling mqtt callback")
 
     def _get_topic(self, topic_type):
-        sub_topic = self.hub_yaml["mqtt"]["publish"][topic_type + "Topic"]
-        topic_active = self.hub_yaml["mqtt"]["publish"][topic_type + "Active"]
+        sub_topic = self.get_hub_yaml()["mqtt"]["publish"][topic_type + "Topic"]
+        topic_active = self.get_hub_yaml()["mqtt"]["publish"][topic_type + "Active"]
 
         if not sub_topic or not topic_active:
             return None
 
-        return self.hub_yaml["mqtt"]["publish"]["topicPrefix"] + \
-               self.hub_yaml["mqtt"]["publish"]["baseTopic"] + sub_topic
+        return self.get_hub_yaml()["mqtt"]["publish"]["topicPrefix"] + \
+               self.get_hub_yaml()["mqtt"]["publish"]["baseTopic"] + sub_topic
 
     def _is_event_active(self, event):
         for event_class, events in self.EVENT_CLASS_TO_EVENT_LIST.items():
@@ -282,7 +269,7 @@ class MQTT:
             cert_path = os.path.expanduser('~') + "/.mosaicdata/certificate.pem.crt"
             private_path = os.path.expanduser('~') + "/.mosaicdata/private.pem.key"
             ssl_context = ssl.create_default_context()
-            ssl_context.set_alpn_protocols([self.hub_yaml["mqtt"]["broker"]["protocol"]])
+            ssl_context.set_alpn_protocols([self.get_hub_yaml()["mqtt"]["broker"]["protocol"]])
             ssl_context.load_verify_locations(cafile=root_ca_path)
             ssl_context.load_cert_chain(certfile=cert_path, keyfile=private_path)
 
@@ -294,7 +281,7 @@ class MQTT:
     def _get_alive_message(self, alive):
         return json.dumps({
             "header": {
-                "originID":  self.hub_yaml["mqtt"]["publish"]["originName"]
+                "originID":  self.get_hub_yaml()["mqtt"]["publish"]["originName"]
             },
             "payload": {
                 "body": {

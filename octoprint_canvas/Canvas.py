@@ -36,7 +36,9 @@ class Canvas:
         self._plugin_version = plugin._plugin_version
         # self.aws_connection = False
         self.hub_registered = False  # todo: replace with self.device_registered
-        self.hub_yaml = plugin.loadHubData()
+        self.get_hub_yaml = plugin.get_hub_yaml
+        self.replace_hub_yaml = plugin.replace_hub_yaml
+        self.save_hub_yaml = plugin.save_hub_yaml
         self.isHubS = False
         self.registerThread = None
         self.plugin = plugin
@@ -47,8 +49,9 @@ class Canvas:
         self.public_path = self.path + "public.pem.key"
         self.palette_comm = PaletteComm.PaletteComm(plugin)
         self.mqtt_connected = False
-        if "mqtt" in self.hub_yaml and "broker" in self.hub_yaml["mqtt"] and "endpoint" in \
-                self.hub_yaml["mqtt"]["broker"]:
+        if ("mqtt" in self.get_hub_yaml()
+                and "broker" in self.get_hub_yaml()["mqtt"]
+                and "endpoint" in self.get_hub_yaml()["mqtt"]["broker"]):
             self.mqtt = MQTT.MQTT(plugin)
             self.mqtt.on_connection_status_change = self.onMqttConnectionChange
             self.mqtt.mqtt_connect()
@@ -65,23 +68,8 @@ class Canvas:
         data.write(content)
         data.close()
 
-    def _loadYAMLFile(self, yaml_file_path):
-        yaml_file = open(yaml_file_path, "r")
-        yaml_data = yaml.load(yaml_file)
-        yaml_file.close()
-        return yaml_data
-
-    def _writeYAMLFile(self, yaml_file_path, data):
-        yaml_file = open(yaml_file_path, "w")
-        yaml.dump(data, yaml_file)
-        yaml_file.close()
-
-    def _updateYAMLInfo(self):
-        hub_data_path = os.path.expanduser('~') + "/.mosaicdata/canvas-hub-data.yml"
-        self._writeYAMLFile(hub_data_path, self.hub_yaml)
-
     def _getAuthorizationHeader(self):
-        hub_token = self.hub_yaml["canvas-hub"]["token"]
+        hub_token = self.get_hub_yaml()["canvas-hub"]["token"]
         headers = {"Authorization": "Bearer %s" % hub_token}
         return headers
 
@@ -95,7 +83,7 @@ class Canvas:
     def _registerDevice(self):
         self.logger.info("registering device")
         while not self.device_registered:
-            if not "serial-number" in self.hub_yaml["canvas-hub"]:
+            if not "serial-number" in self.get_hub_yaml()["canvas-hub"]:
                 self.logger.debug("No serial-number found")
                 name = str(randrange(1000)) + \
                     yaml.load(self._settings.config_yaml)["server"]["secretKey"]
@@ -108,8 +96,8 @@ class Canvas:
                 }
             else:
                 self.logger.debug("Found hub serial-number")
-                name = self.hub_yaml["canvas-hub"]["serial-number"]
-                serialNumber = self.hub_yaml["canvas-hub"]["serial-number"]
+                name = self.get_hub_yaml()["canvas-hub"]["serial-number"]
+                serialNumber = self.get_hub_yaml()["canvas-hub"]["serial-number"]
                 payload = {
                     "hostname": serialNumber + "-canvas-hub.local/",
                     "name": name,
@@ -144,7 +132,7 @@ class Canvas:
         self.logger.info("Saving registration response")
         if "refreshToken" in response:
             self.logger.debug("found refresh token ... saving")
-            self.hub_yaml["canvas-hub"].update(refreshToken=response["refreshToken"],
+            self.get_hub_yaml()["canvas-hub"].update(refreshToken=response["refreshToken"],
                                                accessToken=response["accessToken"],
                                                clientId=response["clientId"],
                                                device=response["device"])
@@ -155,24 +143,24 @@ class Canvas:
             self._writeFile(self.public_path, response["certificate"]["publicKey"])
 
             # construct topics
-            device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
-            topic_prefix = self.hub_yaml["mqtt"]["publish"]["topicPrefix"]
-            origin_name = self.hub_yaml["mqtt"]["publish"]["originName"]
+            device_id = self.get_hub_yaml()["canvas-hub"]["device"]["id"]
+            topic_prefix = self.get_hub_yaml()["mqtt"]["publish"]["topicPrefix"]
+            origin_name = self.get_hub_yaml()["mqtt"]["publish"]["originName"]
             all_devices = topic_prefix + '/devices'
             all_canvas_hubs = topic_prefix + '/devices/canvas-hub'
             device_topic_prefix = topic_prefix + '/devices/' + device_id
             device_request_topic_prefix = device_topic_prefix + '/' + origin_name + '/request/#'
             broadcast_health_topic = device_topic_prefix + '/' + origin_name + '/broadcast/health'
             broadcast_state_topic = device_topic_prefix + '/' + origin_name + '/broadcast/state'
-            self.hub_yaml["mqtt"]["topics"]['requests'].update(allDevices=all_devices,
+            self.get_hub_yaml()["mqtt"]["topics"]['requests'].update(allDevices=all_devices,
                                                    allCanvasHubs=all_canvas_hubs,
                                                    deviceTopicPrefix=device_topic_prefix,
                                                    deviceRequestTopicPrefix=device_request_topic_prefix)
-            self.hub_yaml["mqtt"]["topics"]['broadcasts'].update(healthTopic=broadcast_health_topic,
+            self.get_hub_yaml()["mqtt"]["topics"]['broadcasts'].update(healthTopic=broadcast_health_topic,
                                                                  stateTopic=broadcast_state_topic)
             self.device_registered = True
-            self.hub_yaml["canvas-hub"].update(version=3)
-            self._updateYAMLInfo()
+            self.get_hub_yaml()["canvas-hub"].update(version=3)
+            self.save_hub_yaml()
             self.mqtt = MQTT.MQTT(self.plugin)
             self.logger.debug('calling mqtt_connect')
             self.mqtt.mqtt_connect()
@@ -180,12 +168,12 @@ class Canvas:
             self.logger.debug("no refresh token from response")
 
     def _getDevice(self):
-        device = self.hub_yaml["canvas-hub"]["device"]
+        device = self.get_hub_yaml()["canvas-hub"]["device"]
         if "id" in device:
-            url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"]
+            url = "https://" + BASE_URL_API + "devices/" + self.get_hub_yaml()["canvas-hub"]["device"]["id"]
             headers = {
                 "content-type": "application/json",
-                "Authorization": "Bearer " + self.hub_yaml["canvas-hub"]["accessToken"]
+                "Authorization": "Bearer " + self.get_hub_yaml()["canvas-hub"]["accessToken"]
             }
             try:
                 self.logger.debug("getting device by id")
@@ -203,10 +191,10 @@ class Canvas:
     def updateUsersOnUI(self):
         self.logger.info('updating usernames in UI')
         users = []
-        if ("canvas-user" in self.hub_yaml
-                and "username" in self.hub_yaml["canvas-user"]):
+        if ("canvas-user" in self.get_hub_yaml()
+                and "username" in self.get_hub_yaml()["canvas-user"]):
             users = [{
-                "username": self.hub_yaml["canvas-user"]["username"]
+                "username": self.get_hub_yaml()["canvas-user"]["username"]
             }]
         self.updateUI({
             "command": "UpdateLinkedUsers",
@@ -287,7 +275,7 @@ class Canvas:
 
     def _updateHostname(self, new_hostname):
         self.logger.debug("Updating Hostname: " + new_hostname)
-        hub_id = self.hub_yaml["canvas-hub"]["id"]
+        hub_id = self.get_hub_yaml()["canvas-hub"]["id"]
         url = "https://" + BASE_URL_API + "hubs/" + hub_id
         headers = self._getAuthorizationHeader()
         payload = {"hostname": new_hostname}
@@ -299,11 +287,12 @@ class Canvas:
             else:
                 if new_hostname:
                     self.logger.debug("Hostname updated: %s" % new_hostname)
-                    self.hub_yaml["canvas-hub"]["hostname"] = new_hostname
-                    self._updateYAMLInfo()
+                    self.get_hub_yaml()["canvas-hub"]["hostname"] = new_hostname
+                    self.save_hub_yaml()
                 else:
                     self.logger.debug("Deleting hostname")
-                    del self.hub_yaml["canvas-hub"]["hostname"]
+                    del self.get_hub_yaml()["canvas-hub"]["hostname"]
+                    self.save_hub_yaml()
         except requests.exceptions.RequestException as e:
             self.logger.error(e)
 
@@ -321,15 +310,15 @@ class Canvas:
     def checkFor0cf0(self):
         if (
             os.path.isdir("/home/pi/.mosaicdata/turquoise/") and
-            "hub" in self.hub_yaml["canvas-hub"] and
-            self.hub_yaml["canvas-hub"]["hub"]["name"] == constants.PROBLEMATIC_HUB_VALUES["name"] and
-            self.hub_yaml["canvas-hub"]["hub"]["id"] == constants.PROBLEMATIC_HUB_VALUES["id"] and
-            self.hub_yaml["canvas-hub"]["token"] == constants.PROBLEMATIC_HUB_VALUES["token"]
+            "hub" in self.get_hub_yaml()["canvas-hub"] and
+            self.get_hub_yaml()["canvas-hub"]["hub"]["name"] == constants.PROBLEMATIC_HUB_VALUES["name"] and
+            self.get_hub_yaml()["canvas-hub"]["hub"]["id"] == constants.PROBLEMATIC_HUB_VALUES["id"] and
+            self.get_hub_yaml()["canvas-hub"]["token"] == constants.PROBLEMATIC_HUB_VALUES["token"]
         ):
             self.logger.debug("0cf0 found.")
-            del self.hub_yaml["canvas-hub"]["hub"]
-            del self.hub_yaml["canvas-hub"]["token"]
-            self._updateYAMLInfo()
+            del self.get_hub_yaml()["canvas-hub"]["hub"]
+            del self.get_hub_yaml()["canvas-hub"]["token"]
+            self.save_hub_yaml()
 
     def checkIfRootCertExists(self):
         root_ca_path = os.path.expanduser('~') + "/.mosaicdata/root-ca.crt"
@@ -345,46 +334,44 @@ class Canvas:
             self.logger.debug("root-ca already exists")
 
     def checkForRegistrationAndVersion(self):
-        if self.hub_yaml["canvas-hub"]:
-            if "version" in self.hub_yaml["canvas-hub"] and self.hub_yaml["canvas-hub"]["version"] == 3:
+        if self.get_hub_yaml()["canvas-hub"]:
+            if "version" in self.get_hub_yaml()["canvas-hub"] and self.get_hub_yaml()["canvas-hub"]["version"] == 3:
                 self.logger.info("HUB version: 3")
                 # todo: check if certs exist
                 self.device_registered = True
                 # todo: update hostname
                 # todo: get registered user
 
-            if not "version" in self.hub_yaml["canvas-hub"] or \
-                    ("version" in self.hub_yaml["canvas-hub"] and
-                     self.hub_yaml["canvas-hub"]["version"] == 2):
+            if not "version" in self.get_hub_yaml()["canvas-hub"] or \
+                    ("version" in self.get_hub_yaml()["canvas-hub"] and
+                     self.get_hub_yaml()["canvas-hub"]["version"] == 2):
                 self.logger.info("HUB version: 2")
-                self.hub_yaml = constants.DEFAULT_YAML
+                self.replace_hub_yaml(constants.DEFAULT_YAML)
         else:
-            self.hub_yaml = constants.DEFAULT_YAML
+            self.replace_hub_yaml(constants.DEFAULT_YAML)
 
         if not self.device_registered:
             self._startRegisterThread()
 
     def updatePluginVersions(self):
         updated = False
-        if "versions" in self.hub_yaml:
+        if "versions" in self.get_hub_yaml():
             # canvas
-            if self.hub_yaml["versions"]["canvas-plugin"] != self._plugin_version:
-                self.hub_yaml["versions"]["canvas-plugin"] = self._plugin_version
+            if self.get_hub_yaml()["versions"]["canvas-plugin"] != self._plugin_version:
+                self.get_hub_yaml()["versions"]["canvas-plugin"] = self._plugin_version
                 updated = True
             # palette 2
-            if self._plugin_manager.get_plugin_info("palette2") and self.hub_yaml["versions"]["palette-plugin"] != self._plugin_manager.get_plugin_info("palette2").version:
-                self.hub_yaml["versions"]["palette-plugin"] = self._plugin_manager.get_plugin_info("palette2").version
+            if self._plugin_manager.get_plugin_info("palette2") and self.get_hub_yaml()["versions"]["palette-plugin"] != self._plugin_manager.get_plugin_info("palette2").version:
+                self.get_hub_yaml()["versions"]["palette-plugin"] = self._plugin_manager.get_plugin_info("palette2").version
                 updated = True
             if updated:
-                self._updateYAMLInfo()
+                self.save_hub_yaml()
 
     def determineHubVersion(self):
-        hub_file_path = os.path.expanduser('~') + "/.mosaicdata/canvas-hub-data.yml"
-        if os.path.exists(hub_file_path):
-            hub_yaml = self._loadYAMLFile(hub_file_path)
-            hub_rank = hub_yaml["versions"]["global"]
-            if hub_rank == "0.2.0":
-                return True
+        hub_yaml = self.get_hub_yaml()
+        hub_rank = hub_yaml["versions"]["global"]
+        if hub_rank == "0.2.0":
+            return True
         return False
 
     # 3. USER FUNCTIONS
@@ -422,7 +409,7 @@ class Canvas:
         self._plugin_manager.send_plugin_message(self._identifier, data)
 
     def checkLinkedAccount(self):
-        if "linkedAccountId" in self.hub_yaml["canvas-hub"]["device"]:
+        if "linkedAccountId" in self.get_hub_yaml()["canvas-hub"]["device"]:
             return True
         else:
             return False
@@ -430,10 +417,11 @@ class Canvas:
     def getActivationCode(self):
         self.logger.debug('getting activation code')
         if not self.accessTokenValid():
-            self.hub_yaml["canvas-hub"]["accessToken"] = self.getNewAccessToken()
-        url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + \
+            self.get_hub_yaml()["canvas-hub"]["accessToken"] = self.getNewAccessToken()
+            self.save_hub_yaml()
+        url = "https://" + BASE_URL_API + "devices/" + self.get_hub_yaml()["canvas-hub"]["device"]["id"] + \
               "/activation-code"
-        access_token = self.hub_yaml["canvas-hub"]["accessToken"]
+        access_token = self.get_hub_yaml()["canvas-hub"]["accessToken"]
         headers = {"Authorization": "Bearer %s" % access_token}
         try:
             response = requests.get(url, headers=headers)
@@ -450,8 +438,8 @@ class Canvas:
 
     def getNewAccessToken(self):
         self.logger.debug('getting new access token')
-        url = "https://" + BASE_URL_API + "devices/" + self.hub_yaml["canvas-hub"]["device"]["id"] + "/token"
-        payload = {"token": self.hub_yaml["canvas-hub"]["refreshToken"]}
+        url = "https://" + BASE_URL_API + "devices/" + self.get_hub_yaml()["canvas-hub"]["device"]["id"] + "/token"
+        payload = {"token": self.get_hub_yaml()["canvas-hub"]["refreshToken"]}
         try:
             response = requests.post(url, json=payload)
             response_body = response.json()
@@ -464,11 +452,11 @@ class Canvas:
         self.logger.info('access token valid')
         public_string = "b" + self._readFile(self.public_path)
 
-        # header, claims = jwt.verify_jwt(self.hub_yaml["canvas-hub"]["accessToken"], public_string, ['RS256'])
+        # header, claims = jwt.verify_jwt(self.get_hub_yaml()["canvas-hub"]["accessToken"], public_string, ['RS256'])
 
         # print('Headers: ' + str(header))
         # print('claims: ' + str(claims))
-        # decoded_jwt = jwt.decode(self.hub_yaml["canvas-hub"]["accessToken"], public_string,
+        # decoded_jwt = jwt.decode(self.get_hub_yaml()["canvas-hub"]["accessToken"], public_string,
         #                          options={"verify_signature": False})
         #
         # return True if ('exp' in decoded_jwt and decoded_jwt['exp'] > int(time.time())) else False
