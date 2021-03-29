@@ -6,6 +6,8 @@ if (!document.getElementById("material-icons")) {
   document.head.appendChild(link);
 }
 
+const getDownloadDomId = filename => `canvas_download_${filename.replace(/\s+/g, '_')}`;
+
 const CanvasUI = {
   /* 1. Replaces Octoprint Logo with Mosaic */
   toggleLogo: condition => {
@@ -20,22 +22,23 @@ const CanvasUI = {
     }
   },
   /* 2. Display popup notifications for files incoming and received from Canvas */
-  displayNotification: data => {
+  startDownload: filename => {
+    const id = getDownloadDomId(filename);
     // if a prior popup with the same file is currently on the page, remove it
-    if ($("body").find(`#${data.projectId}`).length > 0) {
+    if ($("body").find(`#${id}`).length > 0) {
       $("body")
-        .find(`#${data.projectId}`)
+        .find(`#${id}`)
         .fadeOut(1000, function () {
           this.remove();
         });
     }
-    let notification = $(`<li id="${data.projectId}" class="canvas-progress-bar popup-notification">
+    let notification = $(`<li id="${id}" class="canvas-progress-bar popup-notification">
             <i class="material-icons remove-popup">clear</i>
             <div class="popup-heading">
               <h6 class="popup-title">Canvas File Incoming...</h6>
               <div class="small-loader"></div>
             </div>
-            <p class="file-download-name">${data.filename}</p>
+            <p class="file-download-name">${filename}</p>
             <div class="total-bar">
               <div class="current-bar">
                 <div class="progression-tool-tip"></div>
@@ -47,58 +50,60 @@ const CanvasUI = {
     notification.fadeIn(200);
   },
   /* 2.1 Update the download progress (%) on UI */
-  updateDownloadProgress: data => {
-    if (data.current === 0) {
+  updateDownloadProgress: (filename, progress) => {
+    const id = getDownloadDomId(filename);
+    if (progress === 0) {
       $("body")
-        .find(`#${data.projectId} .total-bar`)
+        .find(`#${id} .total-bar`)
         .css("position", "static");
       $("body")
-        .find(`#${data.projectId} .current-bar`)
+        .find(`#${id} .current-bar`)
         .css("position", "relative");
       $("body")
-        .find(`#${data.projectId} .progression-tool-tip`)
+        .find(`#${id} .progression-tool-tip`)
         .css({ left: "0%", right: "auto", visibility: "visible" })
         .removeClass("tool-tip-arrow");
-    } else if (data.current === 10) {
+    } else if (progress === 10) {
       $("body")
-        .find(`#${data.projectId} .progression-tool-tip`)
+        .find(`#${id} .progression-tool-tip`)
         .css({ left: "auto", right: "-13.5px" })
         .addClass("tool-tip-arrow");
-    } else if (data.current === 96) {
+    } else if (progress === 96) {
       $("body")
-        .find(`#${data.projectId} .total-bar`)
+        .find(`#${id} .total-bar`)
         .css("position", "relative");
       $("body")
-        .find(`#${data.projectId} .current-bar`)
+        .find(`#${id} .current-bar`)
         .css("position", "static");
       $("body")
-        .find(`#${data.projectId} .progression-tool-tip`)
+        .find(`#${id} .progression-tool-tip`)
         .css({ left: "auto", right: "0%" })
         .removeClass("tool-tip-arrow");
     }
     $("body")
-      .find(`#${data.projectId} .current-bar`)
-      .css("width", data.current + "%");
+      .find(`#${id} .current-bar`)
+      .css("width", progress + "%");
     $("body")
-      .find(`#${data.projectId} .progression-tool-tip`)
-      .text(data.current + "%");
+      .find(`#${id} .progression-tool-tip`)
+      .text(progress + "%");
   },
   /* 2.2 Update download progress when file is received and extracted */
-  updateFileReceived: data => {
+  updateFileReceived: filename => {
+    const id = getDownloadDomId(filename);
     $("body")
-      .find(`#${data.projectId} .popup-title`)
+      .find(`#${id} .popup-title`)
       .text("File Received. Please Wait...")
       .hide()
       .fadeIn(200);
     $("body")
-      .find(`#${data.projectId} .small-loader`)
+      .find(`#${id} .small-loader`)
       .fadeIn(200);
     $("body")
-      .find(`#${data.projectId} .total-bar`)
+      .find(`#${id} .total-bar`)
       .fadeOut(200);
     $("body")
-      .find(`#${data.projectId} .file-download-name`)
-      .text(data.filename)
+      .find(`#${id} .file-download-name`)
+      .text(filename)
       .hide()
       .fadeIn(200);
   },
