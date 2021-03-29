@@ -231,9 +231,6 @@ function CanvasViewModel(parameters) {
           self.users(([{username: message.data.username}]))
           CanvasAlerts.userAddedSuccess(message.data.username);
           break;
-        case "invalidUserCredentials":
-          CanvasAlerts.userInvalidCredentials();
-          break;
         case "UserDeleted":
           CanvasAlerts.userDeletedSuccess(message.data);
           break;
