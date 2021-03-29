@@ -7,7 +7,6 @@ import time
 import requests
 import zipfile
 import io
-import yaml
 import json
 from dictdiffer import diff
 from math import log
@@ -21,11 +20,13 @@ yaml.default_flow_style = False
 
 class Router:
     def __init__(self, mqtt, plugin):
-        self.hub_yaml = mqtt.hub_yaml
+        self.get_hub_yaml = plugin.get_hub_yaml
+        self.replace_hub_yaml = plugin.replace_hub_yaml
+        self.save_hub_yaml = plugin.save_hub_yaml
         self.device_id = ''
-        if "device" in  self.hub_yaml["canvas-hub"] and \
-                "id" in self.hub_yaml["canvas-hub"]["device"]:
-            self.device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
+        if "device" in  self.get_hub_yaml()["canvas-hub"] and \
+                "id" in self.get_hub_yaml()["canvas-hub"]["device"]:
+            self.device_id = self.get_hub_yaml()["canvas-hub"]["device"]["id"]
         self._printer = plugin._printer
         self.count = 0
         self.plugin = plugin
@@ -118,7 +119,7 @@ class Router:
             if count == 0 or self._check_kth_power(count, 5):
                 self.logger.info("broadcasting state - " + str(count) + 's')
                 state = self._get_state()
-                broadcast_state_topic = self.hub_yaml["mqtt"]["topics"]["broadcasts"]["stateTopic"]
+                broadcast_state_topic = self.get_hub_yaml()["mqtt"]["topics"]["broadcasts"]["stateTopic"]
                 self._most_recent_broadcast_state = state
                 response_msg = {
                     "header": {
@@ -156,8 +157,8 @@ class Router:
             get_temps = self._printer.get_current_temperatures()
             if get_temps != {}:
                 self._temps = get_temps
-            if "active-setup" in self.hub_yaml["canvas-user"]:
-                self._activeSetupId = self.hub_yaml["canvas-user"]["active-setup"]["id"]
+            if "active-setup" in self.get_hub_yaml()["canvas-user"]:
+                self._activeSetupId = self.get_hub_yaml()["canvas-user"]["active-setup"]["id"]
         except KeyError as e:
             self.logger.error('broadcast key error: ' + str(e))
 
@@ -255,7 +256,7 @@ class Router:
 
     def router(self, topic, msg):
         try:
-            subbed_topics = self.hub_yaml["mqtt"]["topics"]["requests"]
+            subbed_topics = self.get_hub_yaml()["mqtt"]["topics"]["requests"]
             request_prefix = str(subbed_topics.get("deviceRequestTopicPrefix")).split('/#')[0]
             request_topic = self._removePrefix(topic, request_prefix)
             if topic == subbed_topics.get('allCanvasHubs'):
@@ -266,14 +267,14 @@ class Router:
                 self._requestRouter(request_topic, msg)
             elif topic == subbed_topics.get('deviceTopicPrefix'):
                 if msg["type"] == "ACCOUNT_LINKED":
-                    self.hub_yaml["canvas-user"] = msg["payload"]["user"]
-                    self._updateYAMLInfo()
+                    self.get_hub_yaml()["canvas-user"] = msg["payload"]["user"]
+                    self.save_hub_yaml()
                     self.plugin.canvas.updateUsersOnUI()
                     # show Account Linked modal after adding user to YAML
                     self.plugin.canvas.updateUI({
                         "command": "AccountLinked",
                         "data": {
-                            "username": self.hub_yaml["canvas-user"]["username"]
+                            "username": self.get_hub_yaml()["canvas-user"]["username"]
                         }
                     })
                 elif msg["type"] == "ACCOUNT_UNLINKED":
@@ -281,36 +282,21 @@ class Router:
                     self.plugin.canvas.updateUI({
                         "command": "AccountUnlinked",
                         "data": {
-                            "username": self.hub_yaml["canvas-user"]["username"]
+                            "username": self.get_hub_yaml()["canvas-user"]["username"]
                         }
                     })
-                    self.hub_yaml["canvas-user"] = {}
-                    self._updateYAMLInfo()
+                    self.get_hub_yaml()["canvas-user"] = {}
+                    self.save_hub_yaml()
                     self.plugin.canvas.updateUsersOnUI()
                 pass
         except ValueError as valError:
             self.errors.errorHandler(valError)
             pass
 
-    def _writeYAMLFile(self, yaml_file_path, data):
-        yaml_file = open(yaml_file_path, "w")
-        yaml.dump(data, yaml_file)
-        yaml_file.close()
-
-    def _loadYAMLFile(self, yaml_file_path):
-        yaml_file = open(yaml_file_path, "r")
-        yaml_data = yaml.load(yaml_file)
-        yaml_file.close()
-        return yaml_data
-
-    def _updateYAMLInfo(self):
-        test_data_path = os.path.expanduser('~') + "/.mosaicdata/canvas-hub-data.yml"
-        self._writeYAMLFile(test_data_path, self.hub_yaml)
-
     def _requestRouter(self, topic, msg):
         try:
             req_origin_id = msg["header"]["originID"]
-            device_id = self.hub_yaml["canvas-hub"]["device"]["id"]
+            device_id = self.get_hub_yaml()["canvas-hub"]["device"]["id"]
             response_topic = 'canvas-development/devices/' + device_id + '/' + req_origin_id + '/response' + topic
             req_msg_id = msg["header"]["msgID"]
             response_status = 204
@@ -516,11 +502,11 @@ class Router:
                 pass
             elif topic == '/update-active-setup':
                 setup_id = msg["payload"]["query"]["id"]
-                self.hub_yaml["canvas-user"]["active-setup"] = {}
-                self.hub_yaml["canvas-user"]["active-setup"]["id"] = setup_id.encode('ascii')
+                self.get_hub_yaml()["canvas-user"]["active-setup"] = {}
+                self.get_hub_yaml()["canvas-user"]["active-setup"]["id"] = setup_id.encode('ascii')
                 self.logger.info('active setup updated')
-                self._activeSetupId = self.hub_yaml["canvas-user"]["active-setup"]["id"]
-                self._updateYAMLInfo()
+                self._activeSetupId = self.get_hub_yaml()["canvas-user"]["active-setup"]["id"]
+                self.save_hub_yaml()
             self._publishResponse(response_topic, req_msg_id, response_body, response_status)
             self._resetBroadcastStateThread()
         except ValueError as valError:
