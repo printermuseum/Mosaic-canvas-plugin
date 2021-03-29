@@ -27,11 +27,11 @@ const CanvasAlerts = {
       text: `${username} is now removed from this Canvas Hub.`
     });
   },
-  hubNotRegistered: () => {
+  DeviceRegistrationError: () => {
     return swal({
       type: "info",
-      title: "Canvas Hub not registered yet",
-      text: `There seems to be an issue registering your Canvas Hub. Please make sure you are connected to the Internet and try again.`
+      title: "Unable to register Hub with Canvas",
+      text: `There seems to be an issue registering your Canvas Hub with the server. Please make sure you are connected to the Internet and try again.`
     });
   },
   importantUpdate: version => {

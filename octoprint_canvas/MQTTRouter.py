@@ -268,17 +268,21 @@ class Router:
                 if msg["type"] == "ACCOUNT_LINKED":
                     self.hub_yaml["canvas-user"] = msg["payload"]["user"]
                     self._updateYAMLInfo()
+                    self.plugin.canvas.updateUsersOnUI()
+                    # show Account Linked modal after adding user to YAML
                     self.plugin.canvas.updateUI({
-                        "command": "UserConnectedToHUB",
-                        "data": self.hub_yaml["canvas-user"]
+                        "command": "AccountLinked",
+                        "data": self.hub_yaml["canvas-user"]["username"]
                     })
                 elif msg["type"] == "ACCOUNT_UNLINKED":
+                    # show Account Unlinked modal before removing user from YAML
+                    self.plugin.canvas.updateUI({
+                        "command": "AccountUnlinked",
+                        "data": self.hub_yaml["canvas-user"]["username"]
+                    })
                     self.hub_yaml["canvas-user"] = {}
                     self._updateYAMLInfo()
-                    self.plugin.canvas.updateUI({
-                        "command": "UserDeleted",
-                        "data": self.hub_yaml["canvas-user"]
-                    })
+                    self.plugin.canvas.updateUsersOnUI()
                 pass
         except ValueError as valError:
             self.errors.errorHandler(valError)

@@ -5,8 +5,6 @@ function CanvasViewModel(parameters) {
   self.appearance = parameters[1];
   self.files = parameters[2];
 
-  self.userInput = ko.observable();
-  self.password = ko.observable();
   self.connectionStatus = ko.observable();
   self.connectionInfoHeading = ko.observable();
   self.connectionInfoBody = ko.observable();
@@ -124,12 +122,9 @@ function CanvasViewModel(parameters) {
 
   self.addUser = () => {
     CanvasUI.loadingOverlay(true, 'addUser');
-    // const propertyName = self.userInput().includes("@") ? "email" : "username"
     const payload = {
       command: "addUser",
       data: {
-        // [propertyName]: self.userInput(),
-        // password: self.password(),
       },
     };
     self.ajaxRequest(payload).always(value => {
@@ -217,25 +212,24 @@ function CanvasViewModel(parameters) {
 
   // Receive messages from the OctoPrint server
   self.onDataUpdaterPluginMessage = (pluginIdent, message) => {
+    console.log(message);
     if (pluginIdent === "canvas") {
       switch (message.command) {
-        case "DisplayRegisteredUsers":
+        case "DeviceRegistrationError":
+          CanvasAlerts.DeviceRegistrationError();
+          break;
+        case "UpdateLinkedUsers":
           console.log('message', message);
-          self.users([{username: message.data}]);
+          self.users([{ username: message.data }]);
+          break;
+        case "AccountLinked":
+          CanvasAlerts.userAddedSuccess(message.data.username);
+          break;
+        case "AccountUnlinked":
+          CanvasAlerts.userDeletedSuccess(message.data.username);
           break;
         case "AWS":
           self.handleAWSConnection(message);
-          break;
-        case "UserConnectedToHUB":
-          // todo:
-          self.users(([{username: message.data.username}]))
-          CanvasAlerts.userAddedSuccess(message.data.username);
-          break;
-        case "UserDeleted":
-          CanvasAlerts.userDeletedSuccess(message.data);
-          break;
-        case "hubNotRegistered":
-          CanvasAlerts.hubNotRegistered();
           break;
         case "CanvasDownload":
           if (message.status === "starting") {

@@ -1,7 +1,7 @@
 <div class="row canvas-plugin">
     <div class="distance">
         <div class="row">
-            <h4>Canvas</h4>
+            <h1>Canvas</h1>
             <div class="connection-status-line">
                 <p>
                     <span>Connection Status: </span>
@@ -20,18 +20,21 @@
                 </div>
             </div>
         </div>
-        <div class="row form-row">
-            <form class="add-user" data-bind="submit: addUser">
-                <button class="btn btn-primary connect-canvas-button">Link a Canvas Account</button>
-                <h5><a class="canvas-register" target="_blank" href="https://canvas3d.io/">Don't
-                    have an account?</a></h5>
-            </form>
-        </div>
         <hr>
-        <div class="row">
-            <h4 class="registered-accounts-title">Linked Account:</h4>
-            <ul class="registered-accounts" data-bind="foreach: users, visible: users().length > 0">
-                <li class="registered-canvas-user">
+        <div class="row" data-bind="visible: users().length > 0">
+            <h1>Link a Canvas Account</h1>
+            <div class="row form-row">
+                <form class="add-user" data-bind="submit: addUser">
+                    <button class="btn btn-primary connect-canvas-button">Get activation code</button>
+                    <h5><a class="canvas-register" target="_blank" href="https://canvas3d.io/">Don't
+                        have an account?</a></h5>
+                </form>
+            </div>
+        </div>
+        <div class="row" data-bind="visible: users().length > 0">
+            <h1>Linked Canvas Account</h1>
+            <ul class="linked-accounts" data-bind="foreach: users">
+                <li class="linked-canvas-user">
                     <i class="material-icons md-18">person</i>
                     <span class="username" data-bind="text: username"></span>
                 </li>

@@ -198,13 +198,15 @@ class Canvas:
                 self.logger.error('request exception: ' + str(e))
                 time.sleep(30)
 
-    def _updateUsersOnUI(self):
+    def updateUsersOnUI(self):
         # make a list of usernames
-        if "canvas-user" in self.hub_yaml:
-            usersValueList = listvalues(self.hub_yaml["canvas-user"])  # for Python 2 & 3
-            list_of_users = lmap(lambda user: {key: user[key] for key in ["username"]}, usersValueList)  # for Python 2 & 3
-            self.logger.info('user: ', list_of_users)
-            self.updateUI({"command": "DisplayRegisteredUsers", "data": list_of_users})
+        if ("canvas-user" in self.hub_yaml
+                and "username" in self.hub_yaml["canvas-user"]):
+            self.logger.info('found user data, updating UI')
+            self.updateUI({
+                "command": "UpdateLinkedUsers",
+                "data": self.hub_yaml["canvas-user"]["username"],
+            })
 
     def _streamFileProgress(self, response, filename, project_id):
         self.logger.debug("Starting stream buffer")
@@ -372,7 +374,7 @@ class Canvas:
                 print('device is registered and not linked')
                 self.getActivationCode()
         else:
-            self.updateUI({"command": "hubNotRegistered"})
+            self.updateUI({"command": "DeviceRegistrationError"})
             raise Exception(constants.HUB_NOT_REGISTERED)
 
     def downloadPrintFiles(self, data):
