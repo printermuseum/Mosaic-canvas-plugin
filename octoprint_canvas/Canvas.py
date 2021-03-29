@@ -46,10 +46,11 @@ class Canvas:
         self.private_path = self.path + "private.pem.key"
         self.public_path = self.path + "public.pem.key"
         self.palette_comm = PaletteComm.PaletteComm(plugin)
+        self.mqtt_connected = False
         if "mqtt" in self.hub_yaml and "broker" in self.hub_yaml["mqtt"] and "endpoint" in \
                 self.hub_yaml["mqtt"]["broker"]:
             self.mqtt = MQTT.MQTT(plugin)
-            self.mqtt.on_connection_status_change = self.updateIotConnectionOnUI
+            self.mqtt.on_connection_status_change = self.onMqttConnectionChange
             self.mqtt.mqtt_connect()
 
     ##############
@@ -214,12 +215,17 @@ class Canvas:
             },
         })
 
-    def updateIotConnectionOnUI(self, connected):
+    def onMqttConnectionChange(self, connected):
+        self.logger.info('IoT status change')
+        self.mqtt_connected = connected
+        self.updateIotConnectionOnUI()
+
+    def updateIotConnectionOnUI(self):
         self.logger.info('updating IoT connection status in UI')
         self.updateUI({
             "command": "UpdateIotConnection",
             "data": {
-                "iotConnected": connected
+                "iotConnected": self.mqtt_connected
             },
         })
 
