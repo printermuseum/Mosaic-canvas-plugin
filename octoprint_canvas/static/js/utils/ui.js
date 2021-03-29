@@ -136,8 +136,9 @@ const CanvasUI = {
   /* 4. Loader */
   loadingOverlay: (condition, status) => {
     if (condition) {
+      let message = ''
       if (status === "addUser") {
-        message = `<h1 class="loading-overlay-message">Linking Canvas account...</h1>`;
+        message = `<h1 class="loading-overlay-message">Getting activation code...</h1>`;
       }
       $("body").append(`<div class="loading-overlay-container"><div class="loader"></div>
       ${message}
