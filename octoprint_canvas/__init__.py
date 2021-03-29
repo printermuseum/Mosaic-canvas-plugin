@@ -55,6 +55,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.canvas.updatePluginVersions()
         self.canvas.checkForRegistrationAndVersion()
         self.canvas.updateUsersOnUI()
+        self.canvas.updateIotConnectionOnUI()
 
     #SHUTDOWNPLUGIN
     def on_shutdown(self):
@@ -156,6 +157,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                     if self.displayImportantUpdateAlert and self._settings.get(["importantUpdate"]):
                         self.canvas.updateUI({"command": "importantUpdate", "data": "x.x.x"})
                     self.canvas.updateUsersOnUI()
+                    self.canvas.updateIotConnectionOnUI()
             elif "Shutdown" in event:
                 pass
 

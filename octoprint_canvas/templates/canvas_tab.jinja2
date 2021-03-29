@@ -20,7 +20,7 @@
             </div>
         </div>
         <div data-bind="visible: Array.isArray(users())">
-            <div class="row" data-bind="visible: users().length > 0">
+            <div class="row" data-bind="visible: users().length == 0">
                 <h1>Link an Account</h1>
                 <div class="row form-row">
                     <form class="add-user" data-bind="submit: addUser">
