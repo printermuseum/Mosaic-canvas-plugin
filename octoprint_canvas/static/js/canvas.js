@@ -126,13 +126,12 @@ function CanvasViewModel(parameters) {
       data: {
       },
     };
-    self.ajaxRequest(payload).always(value => {
-      $(".add-user input").val("");
+    self.ajaxRequest(payload).always(() => {
       CanvasUI.loadingOverlay(false);
     })
   };
 
-  self.toggleTheme = condition => {
+  self.toggleTheme = () => {
     let applyTheme = self.settings.settings.plugins.canvas.applyTheme();
 
     // Apply theme immediately
