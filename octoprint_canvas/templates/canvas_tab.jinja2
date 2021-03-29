@@ -5,9 +5,9 @@
             <p class="connection-status-line">
                 <span>Connection Status: </span>
                 <span id="connection-state-msg-canvas" class="text-muted"
-                      data-bind="text: iotConnected ? 'Connected' : 'Not connected', style: { color: iotConnected ? '#17a078' : '#fe4141' }"></span>
+                      data-bind="text: iotConnected() ? 'Connected' : 'Not connected', style: { color: iotConnected() ? '#17a078' : '#fe4141' }"></span>
             </p>
-            <div data-bind="visible: !iotConnected">
+            <div data-bind="visible: iotConnected() == false">
                 <p class="connection-status-line">
                     There seems to be an issue connecting to Canvas.
                 </p>
@@ -19,19 +19,22 @@
                 </p>
             </div>
         </div>
-        <div data-bind="visible: users">
+        <div data-bind="visible: Array.isArray(users())">
             <div class="row" data-bind="visible: users().length > 0">
-                <h1>Link a Canvas Account</h1>
+                <h1>Link an Account</h1>
                 <div class="row form-row">
                     <form class="add-user" data-bind="submit: addUser">
                         <button class="btn btn-primary connect-canvas-button">Get activation code</button>
-                        <h5><a class="canvas-register" target="_blank" href="https://canvas3d.io/">Don't
-                            have an account?</a></h5>
                     </form>
+                    <h5>
+                        <a class="canvas-register" target="_blank" href="https://canvas3d.io/">
+                            Don't have a Canvas account?
+                        </a>
+                    </h5>
                 </div>
             </div>
             <div class="row" data-bind="visible: users().length > 0">
-                <h1>Linked Canvas Account</h1>
+                <h1>Linked Account</h1>
                 <ul class="linked-accounts" data-bind="foreach: users">
                     <li class="linked-canvas-user">
                         <i class="material-icons md-18">person</i>
