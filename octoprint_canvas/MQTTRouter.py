@@ -479,6 +479,8 @@ class Router:
             elif topic == '/palette/connect':
                 print('palette connect')
                 self.plugin.canvas.palette_comm.send_message('connect')
+            elif topic == '/palette/disconnect':
+                self.plugin.canvas.palette_comm.send_message('disconnect')
             elif topic == '/printer/disconnect':
                 self._printer.disconnect()
                 pass
@@ -525,11 +527,9 @@ class Router:
         return candidate == n or k * candidate == n
 
     def _get_folder_content(self, msg):
-        print(msg)
         path = ''
         drive = "Device"
         files = []
-        response_status1 = 200
         path = msg["payload"]["query"]["path"]
         legs = path.split('/')
         if legs[0] == '' and legs[len(legs) - 1] == '':
