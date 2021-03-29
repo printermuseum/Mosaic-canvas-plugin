@@ -20,13 +20,6 @@ const CanvasAlerts = {
       text: `${username} is now linked to this Canvas Hub.`
     });
   },
-  userInvalidCredentials: () => {
-    return swal({
-      type: "error",
-      title: "Incorrect Login Information",
-      text: "User credentials are incorrect. Please try again."
-    });
-  },
   userDeletedSuccess: username => {
     return swal({
       type: "success",
