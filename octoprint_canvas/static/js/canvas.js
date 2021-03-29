@@ -191,12 +191,14 @@ function CanvasViewModel(parameters) {
     if (pluginIdent === "canvas") {
       switch (message.command) {
         case "UpdateIotConnection":
+          console.log('UpdateIotConnection', message.data.iotConnected);
           self.iotConnected(message.data.iotConnected);
           break;
         case "DeviceRegistrationError":
           CanvasAlerts.DeviceRegistrationError();
           break;
         case "UpdateLinkedUsers":
+          console.log('UpdateLinkedUsers', message.data.users);
           self.users(message.data.users);
           break;
         case "AccountLinked":

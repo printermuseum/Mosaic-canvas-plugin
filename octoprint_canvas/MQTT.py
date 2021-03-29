@@ -24,6 +24,7 @@ class MQTT:
         self._mqtt = None
         self.logger = plugin.logger
         self._mqtt_connected = False
+        self.logger.debug("self._mqtt_connected = " + str(self._mqtt_connected))
         self.hub_yaml = plugin.loadHubData()
         self._mqtt_subscriptions = []
         self._mqtt_publish_queue = deque()
@@ -219,6 +220,7 @@ class MQTT:
         if subbed_topics:
             self._mqtt.subscribe(subbed_topics)
         self._mqtt_connected = True
+        self.logger.debug("self._mqtt_connected = " + str(self._mqtt_connected))
         if self.on_connection_status_change is not None:
             self.on_connection_status_change(self._mqtt_connected)
 
@@ -233,6 +235,7 @@ class MQTT:
             self.logger.info("Disconnected from mqtt broker")
 
         self._mqtt_connected = False
+        self.logger.debug("self._mqtt_connected = " + str(self._mqtt_connected))
         if self.on_connection_status_change is not None:
             self.on_connection_status_change(self._mqtt_connected)
 

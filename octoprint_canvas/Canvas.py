@@ -217,7 +217,7 @@ class Canvas:
     def updateIotConnectionOnUI(self, connected):
         self.logger.info('updating IoT connection status in UI')
         self.updateUI({
-            "command": "UpdateLinkedUsers",
+            "command": "UpdateIotConnection",
             "data": {
                 "iotConnected": connected
             },
