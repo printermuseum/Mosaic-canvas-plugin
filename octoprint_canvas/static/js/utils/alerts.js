@@ -50,7 +50,7 @@ const CanvasAlerts = {
     return swal({
       type: "success",
       title: `Your Activation Code is ${activationCode}`,
-      html: `Visit <a href="https://dev.canvas3d.co/connect">Canvas</a> to link your account`
+      html: `Visit <a href="https://dev.canvas3d.co/connect?code=${activationCode}" target="_blank">Canvas</a> to link your account`
     });
   },
 };
