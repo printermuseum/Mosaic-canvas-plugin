@@ -54,13 +54,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.canvas.checkIfRootCertExists()
         self.canvas.updatePluginVersions()
         self.canvas.checkForRegistrationAndVersion()
-        if "username" in self.canvas.hub_yaml["canvas-user"]:
-            self.logger.info('found user')
-            self.canvas.updateUI({
-                "command": "DisplayRegisteredUsers",
-                "data": self.canvas.hub_yaml["canvas-user"]["username"],
-            })
-
+        self.canvas.updateUsersOnUI()
 
     #SHUTDOWNPLUGIN
     def on_shutdown(self):
@@ -158,27 +152,12 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             if "Startup" in event:
                 self.displayImportantUpdateAlert = False
             elif "ClientOpened" in event:
-                if self.displayImportantUpdateAlert and self._settings.get(["importantUpdate"]):
-                    self.canvas.updateUI({"command": "importantUpdate", "data": "x.x.x"})
                 if self.canvas:
-                    # self.canvas.checkAWSConnection()
-                    if "username" in self.canvas.hub_yaml["canvas-user"]:
-                        self.logger.info('octoprint opened by user')
-                        self.canvas.updateUI({
-                            "command": "DisplayRegisteredUsers",
-                            "data": self.canvas.hub_yaml["canvas-user"]["username"],
-                        })
-            # if self.canvas.hub_registered:
-            #     self.canvas.getRegisteredUsers()
-            # if self.canvas.hub_yaml["canvas-users"] and self.canvas.aws_connection:
-            #     try:
-            #         self.canvas.myShadow.getData()
-            #     except:
-            #         self._logger.info("Shadow Device not created yet")
+                    if self.displayImportantUpdateAlert and self._settings.get(["importantUpdate"]):
+                        self.canvas.updateUI({"command": "importantUpdate", "data": "x.x.x"})
+                    self.canvas.updateUsersOnUI()
             elif "Shutdown" in event:
                 pass
-                # if self.canvas.aws_connection:
-                #     self.canvas.myShadow.disconnect()
 
             elif "PrintStarted" in event:
                 self.canvas.mqtt.mqttRouter._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
