@@ -11,6 +11,8 @@ import json
 from dictdiffer import diff
 from math import log
 import platform
+import traceback
+from shutil import copyfile
 
 try:
     from ruamel.yaml import YAML
@@ -377,10 +379,22 @@ class Router:
             elif topic == '/printer/start':
                 path = msg["payload"]["query"]["path"]
                 legs = path.split('/')
-                legs = legs[1:]
-                local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
-                for leg in legs:
-                    local_path = os.path.join(local_path, leg)
+                if legs[0] == 'device/':
+                    legs = legs[1:]
+                    local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
+                    for leg in legs:
+                        local_path = os.path.join(local_path, leg)
+
+                else:
+                    print('start from external drive')
+                    system = platform.system()
+                    if system == 'Linux':
+                        pass
+                    elif system == 'Windows':
+                        print('coping file to windows local')
+                        basename = os.path.basename(path)
+                        local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'), basename)
+                        copyfile(path, local_path)
                 self._printer.select_file(local_path, sd=False, printAfterSelect=True)
                 self._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
                 self._print_job_file_path = path
@@ -393,6 +407,7 @@ class Router:
 
                 self._print_job_file_name = legs[len(legs) - 1]
                 self.logger.info('starting print: ' + self._print_job_file_name)
+
                 pass
             elif topic == '/printer/cancel':
                 self._printer.cancel_print()
@@ -436,7 +451,7 @@ class Router:
                         }
                     pass
                 elif method == 'get':
-                    drives = ["/"]
+                    drives = ["device/"]
                     system = platform.system()
                     if system == 'Linux':
                         temp_drives = os.popen('sudo blkid /dev/sd*').read()
@@ -455,7 +470,6 @@ class Router:
                     }
                     pass
                 elif method == 'post':
-
                     if "path" in msg["payload"]["query"]:
                         files = self._get_folder_content(msg)
                         response_body = {
@@ -556,67 +570,19 @@ class Router:
         return candidate == n or k * candidate == n
 
     def _get_folder_content(self, msg):
-        path = ''
-        drive = "Device"
         files = []
-        path = msg["payload"]["query"]["path"]
-        legs = path.split('/')
-        if legs[0] == '' and legs[len(legs) - 1] == '':
-            legs = legs[1:-1]
-            if legs and legs[0] == 'dev' and len(legs) == 2:
-                mounts = os.popen('mount').read()
-                mounts = mounts.split('\n')
-                mounted = False
-                for mount in mounts:
-                    mount = mount.split(' ')
-                    if mount[0] == path:
-                        print('found mounted path')
-                        mounted = True
-                if mounted:
-                    self.logger.debug('drive is mounted')
-                    unmount = os.popen('sudo umount /' + legs[0] + '/' + legs[1])
-                    self.logger.debug(unmount)
-                if os.path.exists('/mnt/mosaic'):
-                    self.logger.debug('mount path exists')
-                else:
-                    self.logger.debug('creating mount path')
-                    os.popen('sudo mkdir -p /mnt/mosaic')
-                self.logger.debug('ready to mount drive')
-                os.popen('sudo mount ' + path[0:-1] + ' /mnt/mosaic')
-                self.logger.debug('drive mounted')
-                directory = '/mnt/mosaic'
-                temp_files = os.listdir(directory)
-                for item in temp_files:
-                    test_path = os.path.join(directory, item)
-                    date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
-                           'Z'
-                    if os.path.isdir(test_path):
-                        item = item + '/'
-                        print(item + '/')
-                    files.append({
-                        "name": item,
-                        "dateModified": date
-                    })
-                pass
-            elif legs and legs[0] == 'dev' and len(legs) > 2:
-                directory = '/mnt/mosaic'
-                for idx, leg in enumerate(legs):
-                    if idx > 1:
-                        directory = os.path.join(directory, str(leg))
-                temp_files = os.listdir(directory)
-                for item in temp_files:
-                    test_path = os.path.join(directory, item)
-                    date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
-                           'Z'
-                    if os.path.isdir(test_path):
-                        item = item + '/'
-                        print(item + '/')
-                    files.append({
-                        "name": item,
-                        "dateModified": date
-                    })
-                pass
-            else:
+        try:
+            path = ''
+            drive = "Device"
+            path = msg["payload"]["query"]["path"]
+            legs = path.split('/')
+
+
+            if legs[0] == 'device' and legs[len(legs) - 1] == '':
+                legs[0] = '';
+                if path[0:6] == 'device':
+                    path = path[6:]
+
                 content = self._file_manager.list_files(path=path)
                 if "local" in content:
                     for name, file in enumerate(content["local"]):
@@ -636,23 +602,81 @@ class Router:
                             "name": file,
                             "dateModified": date
                         })
-        elif legs[len(legs) - 1] == '':
-            system = platform.system()
-            if system == 'Windows':
-                legs = legs
-                directory = ''
-                for leg in legs:
-                    directory = os.path.join(directory, str(leg))
-                temp_files = os.listdir(directory)
-                for item in temp_files:
-                    test_path = os.path.join(directory, item)
-                    date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
-                           'Z'
-                    if os.path.isdir(test_path):
-                        item = item + '/'
-                        print(item + '/')
-                    files.append({
-                        "name": item,
-                        "dateModified": date
-                    })
+            if legs[0] == '' and legs[len(legs) - 1] == '':
+                legs = legs[1:-1]
+                if legs and legs[0] == 'dev' and len(legs) == 2:
+                    mounts = os.popen('mount').read()
+                    mounts = mounts.split('\n')
+                    mounted = False
+                    for mount in mounts:
+                        mount = mount.split(' ')
+                        if mount[0] == path:
+                            print('found mounted path')
+                            mounted = True
+                    if mounted:
+                        self.logger.debug('drive is mounted')
+                        unmount = os.popen('sudo umount /' + legs[0] + '/' + legs[1])
+                        self.logger.debug(unmount)
+                    if os.path.exists('/mnt/mosaic'):
+                        self.logger.debug('mount path exists')
+                    else:
+                        self.logger.debug('creating mount path')
+                        os.popen('sudo mkdir -p /mnt/mosaic')
+                    self.logger.debug('ready to mount drive')
+                    os.popen('sudo mount ' + path[0:-1] + ' /mnt/mosaic')
+                    self.logger.debug('drive mounted')
+                    directory = '/mnt/mosaic'
+                    temp_files = os.listdir(directory)
+                    for item in temp_files:
+                        test_path = os.path.join(directory, item)
+                        date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
+                               'Z'
+                        if os.path.isdir(test_path):
+                            item = item + '/'
+                            print(item + '/')
+                        files.append({
+                            "name": item,
+                            "dateModified": date
+                        })
+                    pass
+                elif legs and legs[0] == 'dev' and len(legs) > 2:
+                    directory = '/mnt/mosaic'
+                    for idx, leg in enumerate(legs):
+                        if idx > 1:
+                            directory = os.path.join(directory, str(leg))
+                    temp_files = os.listdir(directory)
+                    for item in temp_files:
+                        test_path = os.path.join(directory, item)
+                        date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
+                               'Z'
+                        if os.path.isdir(test_path):
+                            item = item + '/'
+                            print(item + '/')
+                        files.append({
+                            "name": item,
+                            "dateModified": date
+                        })
+                    pass
+            elif legs[len(legs) - 1] == '':
+                system = platform.system()
+                if system == 'Windows':
+                    legs = legs
+                    directory = ''
+                    for leg in legs:
+                        directory = os.path.join(directory, str(leg))
+                    temp_files = os.listdir(directory)
+                    for item in temp_files:
+                        test_path = os.path.join(directory, item)
+                        date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
+                               'Z'
+                        if os.path.isdir(test_path):
+                            item = item + '/'
+                            print(item + '/')
+                        files.append({
+                            "name": item,
+                            "dateModified": date
+                        })
+        except Exception as e:
+            self.logger.error(traceback.print_exc())
+            self.logger.error(e)
         return files
