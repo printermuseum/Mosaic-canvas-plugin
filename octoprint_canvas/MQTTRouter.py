@@ -1,6 +1,5 @@
 import os
-# import pyudev
-# import asyncio
+import string
 import datetime
 import threading
 import time
@@ -11,6 +10,7 @@ import yaml
 import json
 from dictdiffer import diff
 from math import log
+import platform
 
 try:
     from ruamel.yaml import YAML
@@ -432,12 +432,22 @@ class Router:
                         }
                     pass
                 elif method == 'get':
-                    return_devices = ["/"]
-
-                    # todo: fix external drive locations
+                    drives = ["/"]
+                    system = platform.system()
+                    if system == 'Linux':
+                        temp_drives = os.popen('sudo blkid /dev/sd*').read()
+                        temp_drives = temp_drives.split('\n')
+                        print('temp_drives: ' + str(temp_drives))
+                        for drive in temp_drives:
+                            drive = drive.split(':')
+                            drives.append(drive[0])
+                    elif system == 'Windows':
+                        available_drives = ['%s:' % d for d in string.ascii_uppercase if os.path.exists('%s:' % d)]
+                        for drive in available_drives:
+                            drives.append(drive)
                     response_status = 200
                     response_body = {
-                        "drives": return_devices
+                        "drives": drives
                     }
                     pass
                 elif method == 'post':
@@ -549,23 +559,96 @@ class Router:
         legs = path.split('/')
         if legs[0] == '' and legs[len(legs) - 1] == '':
             legs = legs[1:-1]
-            content = self._file_manager.list_files(path=path)
-            if "local" in content:
-                for name, file in enumerate(content["local"]):
-                    date = ''
-                    if "date" in content["local"][file]:
-                        date = datetime.datetime.fromtimestamp(int(
-                            content["local"][file]["date"])).isoformat()[:-3] + \
-                               'Z'
-                    if content["local"][file]["type"] == 'folder':
-                        directory = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
-                        for leg in legs:
-                            directory = os.path.join(directory, leg)
-                        date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
-                               'Z'
-                        file = file + '/'
+            if legs and legs[0] == 'dev' and len(legs) == 2:
+                mounts = os.popen('mount').read()
+                mounts = mounts.split('\n')
+                mounted = False
+                for mount in mounts:
+                    mount = mount.split(' ')
+                    if mount[0] == path:
+                        print('found mounted path')
+                        mounted = True
+                if mounted:
+                    self.logger.debug('drive is mounted')
+                    unmount = os.popen('sudo umount /' + legs[0] + '/' + legs[1])
+                    self.logger.debug(unmount)
+                if os.path.exists('/mnt/mosaic'):
+                    self.logger.debug('mount path exists')
+                else:
+                    self.logger.debug('creating mount path')
+                    os.popen('sudo mkdir -p /mnt/mosaic')
+                self.logger.debug('ready to mount drive')
+                os.popen('sudo mount ' + path[0:-1] + ' /mnt/mosaic')
+                self.logger.debug('drive mounted')
+                directory = '/mnt/mosaic'
+                temp_files = os.listdir(directory)
+                for item in temp_files:
+                    test_path = os.path.join(directory, item)
+                    date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
+                           'Z'
+                    if os.path.isdir(test_path):
+                        item = item + '/'
+                        print(item + '/')
                     files.append({
-                        "name": file,
+                        "name": item,
+                        "dateModified": date
+                    })
+                pass
+            elif legs and legs[0] == 'dev' and len(legs) > 2:
+                directory = '/mnt/mosaic'
+                for idx, leg in enumerate(legs):
+                    if idx > 1:
+                        directory = os.path.join(directory, str(leg))
+                temp_files = os.listdir(directory)
+                for item in temp_files:
+                    test_path = os.path.join(directory, item)
+                    date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
+                           'Z'
+                    if os.path.isdir(test_path):
+                        item = item + '/'
+                        print(item + '/')
+                    files.append({
+                        "name": item,
+                        "dateModified": date
+                    })
+                pass
+            else:
+                content = self._file_manager.list_files(path=path)
+                if "local" in content:
+                    for name, file in enumerate(content["local"]):
+                        date = ''
+                        if "date" in content["local"][file]:
+                            date = datetime.datetime.fromtimestamp(int(
+                                content["local"][file]["date"])).isoformat()[:-3] + \
+                                   'Z'
+                        if content["local"][file]["type"] == 'folder':
+                            directory = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
+                            for leg in legs:
+                                directory = os.path.join(directory, leg)
+                            date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
+                                   'Z'
+                            file = file + '/'
+                        files.append({
+                            "name": file,
+                            "dateModified": date
+                        })
+        elif legs[len(legs) - 1] == '':
+            system = platform.system()
+            if system == 'Windows':
+                legs = legs
+                directory = ''
+                for leg in legs:
+                    directory = os.path.join(directory, str(leg))
+                temp_files = os.listdir(directory)
+                for item in temp_files:
+                    test_path = os.path.join(directory, item)
+                    date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
+                           'Z'
+                    if os.path.isdir(test_path):
+                        item = item + '/'
+                        print(item + '/')
+                    files.append({
+                        "name": item,
                         "dateModified": date
                     })
         return files
