@@ -99,6 +99,10 @@ class Router:
                         if abs(before_value - after_value) > 1:
                             has_significant_change = True
                             break
+                    elif path_str == 'printer.data.temperature.bed.actual':
+                        if abs(before_value - after_value) > 1:
+                            has_significant_change = True
+                            break
                     elif path_str == 'printer.job.progress':
                         if abs(before_value - after_value) > 0.1:
                             has_significant_change = True
