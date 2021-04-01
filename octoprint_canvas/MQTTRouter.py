@@ -348,7 +348,7 @@ class Router:
                 if speed == 0:
                     self._printer.commands("M107")
                     time.sleep(1)
-                elif 0 < speed < 100:
+                elif 0 < speed <= 100:
                     self._printer.commands("M106 S" + str(255*speed*.01))
                     time.sleep(1)
                 pass
