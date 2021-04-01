@@ -105,8 +105,16 @@ function CanvasViewModel(parameters) {
   };
 
   self.onEventFileAdded = payload => {
-    if ($("body").find(`.canvas-progress-bar .file-download-name:contains("${payload.name}")`)) {
-      CanvasUI.updateFileReady(payload.name);
+    let name = payload.name.split('.')
+    if (name[name.length - 1] === 'gcode') {
+      name.pop()
+      if (name[name.length - 1] === 'mcf') {
+        name.pop()
+      }
+    }
+    name = name.join('.')
+    if ($("body").find(`.canvas-progress-bar .file-download-name:contains("${name}")`)) {
+      CanvasUI.updateFileReady(name);
     }
   };
 
