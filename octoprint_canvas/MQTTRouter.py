@@ -334,25 +334,31 @@ class Router:
                     self.logger.info('extruding/retracting: ' + str(e))
                     e = msg["payload"]["query"]["e"]
                 self._printer.extrude(e)
+                time.sleep(1)
                 pass
             elif topic == '/printer/home':
                 axes = msg["payload"]["query"]["axes"]
                 if not axes:
                     axes = ['x', 'y', 'z']
                 self._printer.home(axes)
+                time.sleep(1)
                 pass
             elif topic == '/printer/fan':
                 speed = msg["payload"]["query"]["speed"]
                 if speed == 0:
                     self._printer.commands("M107")
+                    time.sleep(1)
                 elif 0 < speed < 100:
                     self._printer.commands("M106 S" + str(255*speed*.01))
+                    time.sleep(1)
                 pass
             elif topic == '/printer/motor':
                 if msg["payload"]["query"]["on"]:
                     self._printer.commands("M17")  # enable motors
+                    time.sleep(1)
                 else:
                     self._printer.commands("M18")  # disable motors
+                    time.sleep(1)
                 pass
             elif topic == '/printer/temperature':
 
@@ -360,12 +366,15 @@ class Router:
                     if "bed" in msg["payload"]["query"]:
                         self._printer.set_temperature(heater='bed', value=msg["payload"]["query"][
                             "bed"])
+                        time.sleep(1)
                     if "chamber" in msg["payload"]["query"]:
                         self._printer.set_temperature(heater='chamber', value=msg["payload"][
                             "query"]["chamber"])
+                        time.sleep(1)
                     if "nozzle" in msg["payload"]["query"]:
                         self._printer.set_temperature(heater='tool0', value=msg["payload"]["query"][
                             "nozzle"][0])
+                        time.sleep(1)
 
                 pass
             elif topic == '/printer/start':
@@ -399,9 +408,11 @@ class Router:
                 self._print_job_file_name = legs[len(legs) - 1]
                 self.logger.info('starting print: ' + self._print_job_file_name)
 
+                time.sleep(1)
                 pass
             elif topic == '/printer/cancel':
                 self._printer.cancel_print()
+                time.sleep(1)
                 pass
             elif topic == '/printer/pause':
                 printer_state = self._printer.get_state_id()
@@ -410,17 +421,18 @@ class Router:
 
                 # todo: wait for the printer to actual finish pausing.
                 self._printer.pause_print()
+                time.sleep(1)
                 pass
             elif topic == '/printer/resume':
                 printer_state = self._printer.get_state_id()
                 # todo: if printer state is paused
                 self._printer.resume_print()
+                time.sleep(1)
                 self._print_job_status_name = ''
-
-
                 pass
             elif topic == '/command':
                 self._printer.commands(msg["payload"]["query"]["command"])
+                time.sleep(1)
                 # transport = self._printer.get_transport()
                 # if transport is not None:
                 #     response_body = transport.read(8).decode('utf-8')
@@ -510,14 +522,18 @@ class Router:
                     if msg["payload"]["query"]["comPort"] != "auto":
                         port = msg["payload"]["query"]["comPort"]
                 self._printer.connect(port=port, baudrate=baudrate)
+                time.sleep(1)
                 pass
             elif topic == '/palette/connect':
                 print('palette connect')
                 self.plugin.canvas.palette_comm.send_message('connect')
+                time.sleep(1)
             elif topic == '/palette/disconnect':
                 self.plugin.canvas.palette_comm.send_message('disconnect')
+                time.sleep(1)
             elif topic == '/printer/disconnect':
                 self._printer.disconnect()
+                time.sleep(1)
                 pass
             elif topic == '/scan-com-ports':
                 connection_options = self._printer.get_connection_options()
