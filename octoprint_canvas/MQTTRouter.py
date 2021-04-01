@@ -46,9 +46,9 @@ class Router:
         self._print_job_file_path = ''
         self._print_job_file_size = ''
         self._print_job_file_modified = ''
-        self._motor_state = False
+        self.motor_state = False
         self._print_job_file_name = ''
-        self._fan_state = 0
+        self.fan_state = 0
         self._print_job_status_name = ''
         self._activeSetupId = ''
         self._filament_length = ''
@@ -221,8 +221,8 @@ class Router:
                                 "target": self._temps["chamber"]["target"],
                             },
                         },
-                        "fan": self._fan_state,
-                        "motor": self._motor_state,
+                        "fan": self.fan_state,
+                        "motor": self.motor_state,
                     },
                     "job": {
                         "name": self._print_job_file_name,
@@ -347,15 +347,12 @@ class Router:
                     self._printer.commands("M107")
                 elif 0 < speed < 100:
                     self._printer.commands("M106 S" + str(255*speed*.01))
-                self._fan_state = speed # todo: fix with future ack from printer
                 pass
             elif topic == '/printer/motor':
                 if msg["payload"]["query"]["on"]:
                     self._printer.commands("M17")  # enable motors
-                    self._motor_state = True # todo: fix with future ack from printer
                 else:
                     self._printer.commands("M18")  # disable motors
-                    self._motor_state = False # todo: fix with future ack from printer
                 pass
             elif topic == '/printer/temperature':
 

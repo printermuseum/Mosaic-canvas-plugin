@@ -2,6 +2,7 @@
 from __future__ import absolute_import
 from distutils.version import LooseVersion
 
+import re
 import requests
 import octoprint.plugin
 import flask
@@ -22,6 +23,8 @@ except ImportError:
     from ruamel.yaml.main import YAML
 yaml = YAML(typ="safe")
 yaml.default_flow_style = False
+
+reM106 = re.compile("^M106.* S(\d+\.?\d*).*")
 
 class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                    octoprint.plugin.AssetPlugin,
@@ -127,6 +130,37 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 pip=constants.PLUGIN_UPDATE_URL,
             )
         )
+
+    def handle_gcode_sent(self, comm_instance, phase, cmd, cmd_type, gcode, subcode=None, tags=None):
+        if self.logger is not None:
+            self.logger.info("handle_gcode_sent:")
+            self.logger.info(cmd)
+            self.logger.info(gcode)
+            self.logger.info(subcode)
+        try:
+            if gcode == "M107":
+                # M107 -- set tracked fan speed to 0
+                self.canvas.mqtt.mqttRouter.fan_state = 0
+                return
+            if gcode == "M106":
+                # M106 Snn -- nn in [0..255] -- set tracked speed in [0..100]
+                match = reM106.match(cmd)
+                if match:
+                    pwm_str = match.group(1)
+                    pwm = float(pwm_str)
+                    percentage = round(pwm * 100.0 / 255.0)
+                    self.canvas.mqtt.mqttRouter.fan_state = percentage
+                return
+            if gcode == "M17":
+                self.canvas.mqtt.mqttRouter.motor_state = True
+                return
+            if gcode == "M18":
+                self.canvas.mqtt.mqttRouter.motor_state = False
+                return
+        except Exception as e:
+            if self.logger is not None:
+                self.logger.info(e)
+
 
     # SIMPLEAPIPLUGIN POST, runs first before on_api_commands, responds to commands from palette,js, any strings inside array = mandatory
     def get_api_commands(self):
@@ -290,5 +324,6 @@ def __plugin_load__():
 
     global __plugin_hooks__
     __plugin_hooks__ = {
-        "octoprint.plugin.softwareupdate.check_config": __plugin_implementation__.get_update_information
+        "octoprint.plugin.softwareupdate.check_config": __plugin_implementation__.get_update_information,
+        "octoprint.comm.protocol.gcode.sent": __plugin_implementation__.handle_gcode_sent
     }
