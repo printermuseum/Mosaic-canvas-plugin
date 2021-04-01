@@ -379,12 +379,11 @@ class Router:
             elif topic == '/printer/start':
                 path = msg["payload"]["query"]["path"]
                 legs = path.split('/')
-                if legs[0] == 'device/':
+                if legs[0] == 'device':
                     legs = legs[1:]
                     local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
                     for leg in legs:
                         local_path = os.path.join(local_path, leg)
-
                 else:
                     print('start from external drive')
                     system = platform.system()
