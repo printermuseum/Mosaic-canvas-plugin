@@ -132,11 +132,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         )
 
     def handle_gcode_sent(self, comm_instance, phase, cmd, cmd_type, gcode, subcode=None, tags=None):
-        if self.logger is not None:
-            self.logger.info("handle_gcode_sent:")
-            self.logger.info(cmd)
-            self.logger.info(gcode)
-            self.logger.info(subcode)
         try:
             if gcode == "M107":
                 # M107 -- set tracked fan speed to 0
