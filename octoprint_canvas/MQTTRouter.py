@@ -171,7 +171,7 @@ class Router:
 
         connection = self._printer.get_current_connection()
         connected_state = True
-        if connection[0] == 'Closed':
+        if connection[0] == 'Closed' or connection[0] == 'Detecting serial connection':
             connected_state = False
         if connection[0] == 'Cancelling':
             self._print_job_status_name = 'cancelling'
