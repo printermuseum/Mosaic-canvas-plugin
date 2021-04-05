@@ -53,6 +53,7 @@ class Router:
         self._activeSetupId = ''
         self._filament_length = ''
         self.palette_connected = False
+        self.palette_port = ''
         self.broadcast_counter = 0
         self._temps = {
             "tool0": {
@@ -192,7 +193,10 @@ class Router:
                 },
                 "palette": {
                     "data": {
-                        "connected": self.palette_connected
+                        "connected": self.palette_connected,
+                        "serial": {
+                            "port": self.palette_port
+                        }
                     }
                 },
                 "printer": {
