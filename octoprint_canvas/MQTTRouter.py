@@ -184,9 +184,6 @@ class Router:
         try:
             return {
                 "simcoe": {
-                    "job": {
-
-                    },
                     "data": {
                         "activeSetup": {
                             "id": self._activeSetupId
@@ -233,21 +230,12 @@ class Router:
                         },
                         "status": {
                             "name": self._print_job_status_name,
-                            "progress": 0,
-                            "data": {
-
-                            },
-                            "finished": False,
-                            "status": {
-
-                            }
                         },
                         "data": {
                             "time": time_total,
                             "timeRemaining": time_remaining,
                             "filament": {
                                 "length": self._filament_length,
-                                "volume": 0,
                             },
                             "file": {
                                 "path": self._print_job_file_path,
