@@ -390,11 +390,11 @@ class Router:
                 timestamp = os.path.getmtime(local_path)
                 self._print_job_status_name = 'start'
 
-                self._print_job_file_modified = datetime.datetime.fromtimestamp(
-                    timestamp).isoformat()[:-3] + 'Z'
+                self._print_job_file_modified = datetime.datetime.utcfromtimestamp(timestamp).strftime(
+                    '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
 
-                self._print_job_file_name = legs[len(legs) - 1]
-                self.logger.info('starting print: ' + self._print_job_file_name)
+                self._print_job_file_path = legs[len(legs) - 1]
+                self.logger.info('starting print: ' + self._print_job_file_path)
 
                 pass
             elif topic == '/printer/cancel':
@@ -475,12 +475,9 @@ class Router:
                                                path))
 
                         response_status = 200
-                        legs = new_path.split('/')
-                        new_local_path = os.path.join(self.plugin._settings.getBaseFolder(
-                            'uploads'), legs[len(legs) - 1])
-
-                        timestamp = os.path.getmtime(new_local_path)
-                        timestamp = datetime.datetime.fromtimestamp(timestamp).isoformat()[:-3] + 'Z'
+                        timestamp = os.path.getmtime(new_abs_path)
+                        timestamp = datetime.datetime.utcfromtimestamp(timestamp).strftime(
+                            '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                         response_body = {
                             "name": legs[len(legs) - 1],
                             "dateModified":  timestamp
@@ -577,15 +574,15 @@ class Router:
                     for name, file in enumerate(content["local"]):
                         date = ''
                         if "date" in content["local"][file]:
-                            date = datetime.datetime.fromtimestamp(int(
-                                content["local"][file]["date"])).isoformat()[:-3] + \
-                                   'Z'
+                            date = datetime.datetime.utcfromtimestamp(int(
+                                content["local"][file]["date"])).strftime(
+                                '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                         if content["local"][file]["type"] == 'folder':
                             directory = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
                             for leg in legs:
                                 directory = os.path.join(directory, leg)
-                            date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
-                                   'Z'
+                            date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
+                                '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                             file = file + '/'
                         files.append({
                             "name": file,
@@ -618,8 +615,8 @@ class Router:
                     temp_files = os.listdir(directory)
                     for item in temp_files:
                         test_path = os.path.join(directory, item)
-                        date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
-                               'Z'
+                        date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
+                            '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                         if os.path.isdir(test_path):
                             item = item + '/'
                             print(item + '/')
@@ -636,8 +633,8 @@ class Router:
                     temp_files = os.listdir(directory)
                     for item in temp_files:
                         test_path = os.path.join(directory, item)
-                        date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
-                               'Z'
+                        date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
+                            '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                         if os.path.isdir(test_path):
                             item = item + '/'
                             print(item + '/')
@@ -656,8 +653,8 @@ class Router:
                     temp_files = os.listdir(directory)
                     for item in temp_files:
                         test_path = os.path.join(directory, item)
-                        date = datetime.datetime.fromtimestamp(os.stat(directory).st_mtime).isoformat()[:-3] + \
-                               'Z'
+                        date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
+                            '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                         if os.path.isdir(test_path):
                             item = item + '/'
                             print(item + '/')
