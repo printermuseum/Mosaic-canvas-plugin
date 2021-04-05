@@ -173,7 +173,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 timestamp = os.path.getmtime(local_path)
                 self.canvas.mqtt.mqttRouter._print_job_file_modified = datetime.datetime.fromtimestamp(
                     timestamp).isoformat()[:-3] + 'Z'
-                self.canvas.mqtt.mqttRouter._print_job_file_name = payload['name']
+                self.canvas.mqtt.mqttRouter._print_job_file_path = payload['name']
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
             elif "PrintFailed" in event:
                 if payload['reason'] != 'cancelled':
@@ -186,7 +186,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 self.canvas.mqtt.mqttRouter._print_job_file_path = ''
                 self.canvas.mqtt.mqttRouter._print_job_file_size = ''
                 self.canvas.mqtt.mqttRouter._print_job_file_modified = ''
-                self.canvas.mqtt.mqttRouter._print_job_file_name = ''
+                self.canvas.mqtt.mqttRouter._print_job_file_path = ''
                 self.canvas.mqtt.mqttRouter._print_job_status_name = ''
             elif "PrintPaused" in event:
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'paused'
