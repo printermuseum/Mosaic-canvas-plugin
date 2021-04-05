@@ -47,7 +47,7 @@ class Router:
         self._print_job_file_size = ''
         self._print_job_file_modified = ''
         self._motor_state = False
-        self._print_job_file_name = ''
+        self._print_job_file_path = ''
         self._fan_state = 0
         self._print_job_status_name = ''
         self._activeSetupId = ''
@@ -225,7 +225,7 @@ class Router:
                         "motor": self._motor_state,
                     },
                     "job": {
-                        "name": self._print_job_file_name,
+                        "path": self._print_job_file_path,
                         "progress": progress_percent,
                         "time": {
                             "start": self._print_job_start_time,
@@ -375,6 +375,7 @@ class Router:
                 path = msg["payload"]["query"]["path"]
                 legs = path.split('/')
                 if legs[0] == 'device':
+                    print_path = path
                     legs = legs[1:]
                     local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
                     for leg in legs:
@@ -389,9 +390,10 @@ class Router:
                         basename = os.path.basename(path)
                         local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'), basename)
                         copyfile(path, local_path)
+                        print_path = 'device/' + basename
                 self._printer.select_file(local_path, sd=False, printAfterSelect=True)
                 self._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
-                self._print_job_file_path = path
+                self._print_job_file_path = print_path
                 self._print_job_file_size = os.path.getsize(local_path)
                 timestamp = os.path.getmtime(local_path)
                 self._print_job_status_name = 'start'
