@@ -86,10 +86,27 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
     def get_settings_defaults(self):
         return dict(applyTheme=True, importantUpdate=True)
 
-    def get_latest(self, target, check, full_data=False, online=True):
-        resp = requests.get(constants.LATEST_VERSION_URL)
+    def _get_latest_version_info(self):
+        resp = requests.get(constants.GET_RELEASES_URL)
         version_data = resp.json()
-        version = version_data[0]['name']
+        return version_data[0]
+
+    def _get_latest_version_number(self):
+        latest_version_info = self._get_latest_version_info()
+        return latest_version_info['name']
+
+    def _get_latest_version_zip_url(self):
+        # try and find the release asset whose format is 'zip'
+        latest_version_info = self._get_latest_version_info()
+        assets = latest_version_info['assets']['sources']
+        for asset in assets:
+            if asset['format'] == 'zip':
+                return asset['url']
+        # default to using a zip of the master branch
+        return constants.LATEST_ZIP_URL
+
+    def get_latest(self, target, check, full_data=False, online=True):
+        version = self._get_latest_version_number()
         current_version = check.get("current")
         information = dict(
             local=dict(
@@ -127,7 +144,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 command="/home/pi/test-version.sh",
 
                 # update method: pip
-                pip=constants.PLUGIN_UPDATE_URL,
+                pip=self._get_latest_version_zip_url(),
             )
         )
 

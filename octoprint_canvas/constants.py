@@ -13,8 +13,8 @@ SHADOW_CLIENT_HOST = "a6xr6l0abc72a-ats.iot.us-east-1.amazonaws.com"
 
 # SOFTWARE UPDATE
 GITLAB_PROJECT_ID = 8332728
-LATEST_VERSION_URL = "https://gitlab.com/api/v4/projects/%s/releases" % GITLAB_PROJECT_ID
-PLUGIN_UPDATE_URL = "https://gitlab.com/mosaic-mfg/canvas-plugin/-/archive/master/canvas-plugin-master.zip"
+GET_RELEASES_URL = "https://gitlab.com/api/v4/projects/%s/releases" % GITLAB_PROJECT_ID
+LATEST_ZIP_URL = "https://gitlab.com/mosaic-mfg/canvas-plugin/-/archive/master/canvas-plugin-master.zip"
 
 # DEFAULT YAML FILE HUB TEMPLATE
 DEFAULT_YAML = (
