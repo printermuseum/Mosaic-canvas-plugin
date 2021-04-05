@@ -471,18 +471,35 @@ class Router:
 
                     if "edit" in msg["payload"]["query"]:
                         path = msg["payload"]["query"]["edit"]["path"]
-
                         new_path = msg["payload"]["query"]["edit"]["newPath"]
-                        os.rename(os.path.join(self.plugin._settings.getBaseFolder('uploads'), path),
-                                  os.path.join(self.plugin._settings.getBaseFolder('uploads'),
-                                               path))
-
+                        old_legs = path.split('/')
+                        new_legs = new_path.split('/')
+                        if old_legs[0] == 'device':
+                            old_legs.pop(0)
+                            path = '/'.join(old_legs[:])
+                            new_legs.pop(0)
+                            new_path = '/'.join(new_legs)
+                            new_abs_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'),
+                                                        new_path)
+                            os.rename(os.path.join(self.plugin._settings.getBaseFolder(
+                                'uploads'), path), new_abs_path)
+                        else:
+                            # todo: fix names on external drives for both oses
+                            system = platform.system()
+                            if system == 'Linux':
+                                pass
+                            elif system == 'Windows':
+                                pass
+                            os.rename(os.path.join(self.plugin._settings.getBaseFolder('uploads'), path),
+                                      os.path.join(self.plugin._settings.getBaseFolder('uploads'),
+                                                   path))
+                            pass
                         response_status = 200
                         timestamp = os.path.getmtime(new_abs_path)
                         timestamp = datetime.datetime.utcfromtimestamp(timestamp).strftime(
                             '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                         response_body = {
-                            "name": legs[len(legs) - 1],
+                            "name": new_legs[len(new_legs) - 1],
                             "dateModified":  timestamp
                         }
                     else:
