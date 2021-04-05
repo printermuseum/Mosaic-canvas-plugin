@@ -184,70 +184,71 @@ class Router:
             self._print_job_status_name = True
         try:
             return {
-                "simcoe": {
-                    "data": {
-                        "activeSetup": {
-                            "id": self._activeSetupId
-                        }
-                    },
-                },
-                "palette": {
-                    "data": {
-                        "connected": self.palette_connected,
-                        "serial": {
-                            "port": self.palette_port
-                        }
-                    }
-                },
-                "printer": {
-                    "data": {
-                        "connected": connected_state,
-                        "serial": {
-                            "port": connection[1],
-                            "baud": connection[2],
-                        },
-                        "temperature": {
-                            "nozzle": [
-                                {
-                                    "actual": self._temps["tool0"]["actual"],
-                                    "target": self._temps["tool0"]["target"],
-                                },
-                            ],
-                            "bed": {
-                                "actual": self._temps["bed"]["actual"],
-                                "target": self._temps["bed"]["target"],
-                            },
-                            "chamber": {
-                                "actual": self._temps["chamber"]["actual"],
-                                "target": self._temps["chamber"]["target"],
-                            },
-                        },
-                        "fan": self._fan_state,
-                        "motor": self._motor_state,
-                    },
-                    "job": {
-                        "path": self._print_job_file_path,
-                        "progress": progress_percent,
-                        "time": {
-                            "start": self._print_job_start_time,
-                            "finish": ""
-                        },
-                        "status": {
-                            "name": self._print_job_status_name,
-                        },
+                "state": {
+                    "simcoe": {
                         "data": {
-                            "time": time_total,
-                            "timeRemaining": time_remaining,
-                            "filament": {
-                                "length": self._filament_length,
-                            },
-                            "file": {
-                                "path": self._print_job_file_path,
-                                "size": self._print_job_file_size,
-                                "date": self._print_job_file_modified,
-                            },
+                            "activeSetup": {
+                                "id": self._activeSetupId
+                            }
                         },
                     },
+                    "palette": {
+                        "data": {
+                            "connected": self.palette_connected,
+                            "serial": {
+                                "port": self.palette_port
+                            }
+                        }
+                    },
+                    "printer": {
+                        "data": {
+                            "connected": connected_state,
+                            "serial": {
+                                "port": connection[1],
+                                "baud": connection[2],
+                            },
+                            "temperature": {
+                                "nozzle": [
+                                    {
+                                        "actual": self._temps["tool0"]["actual"],
+                                        "target": self._temps["tool0"]["target"],
+                                    },
+                                ],
+                                "bed": {
+                                    "actual": self._temps["bed"]["actual"],
+                                    "target": self._temps["bed"]["target"],
+                                },
+                                "chamber": {
+                                    "actual": self._temps["chamber"]["actual"],
+                                    "target": self._temps["chamber"]["target"],
+                                },
+                            },
+                            "fan": self._fan_state,
+                            "motor": self._motor_state,
+                        },
+                        "job": {
+                            "name": self._print_job_file_name,
+                            "progress": progress_percent,
+                            "time": {
+                                "start": self._print_job_start_time
+                            },
+                            "status": {
+                                "name": self._print_job_status_name,
+                            },
+                            "data": {
+                                "totalTime": time_total,
+                                "timeRemaining": time_remaining,
+                                "filament": {
+                                    "length": self._filament_length,
+                                },
+                                "file": {
+                                    "path": self._print_job_file_path,
+                                    "size": self._print_job_file_size,
+                                    "date": self._print_job_file_modified,
+                                },
+                            },
+                        },
+                    }
                 }
             }
         except Exception as error:
