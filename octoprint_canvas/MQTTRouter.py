@@ -449,6 +449,9 @@ class Router:
                         for drive in temp_drives:
                             drive = drive.split(':')
                             drives.append(drive[0])
+                            for idx, drive in enumerate(drives):
+                                if drive == '':
+                                    del drives[idx]
                     elif system == 'Windows':
                         available_drives = ['%s:' % d for d in string.ascii_uppercase if os.path.exists('%s:' % d)]
                         for drive in available_drives:
