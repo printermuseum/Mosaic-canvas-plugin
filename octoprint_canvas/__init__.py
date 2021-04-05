@@ -26,6 +26,48 @@ yaml.default_flow_style = False
 
 reM106 = re.compile("^M106.* S(\d+\.?\d*).*")
 
+
+class CanvasPluginVersionChecker:
+    def __init__(self):
+        pass
+
+    def _get_latest_version_info(self):
+        resp = requests.get(constants.GET_RELEASES_URL)
+        version_data = resp.json()
+        return version_data[0]
+
+    def _get_latest_version_number(self):
+        latest_version_info = self._get_latest_version_info()
+        return latest_version_info['name']
+
+    def get_latest_version_zip_url(self):
+        # try and find the release asset whose format is 'zip'
+        latest_version_info = self._get_latest_version_info()
+        assets = latest_version_info['assets']['sources']
+        for asset in assets:
+            if asset['format'] == 'zip':
+                return asset['url']
+        # default to using a zip of the master branch
+        return constants.LATEST_ZIP_URL
+
+    def get_latest(self, target, check, full_data=False, online=True):
+        version = self._get_latest_version_number()
+        current_version = check.get("current")
+        information = dict(
+            local=dict(
+                name=current_version,
+                value=current_version,
+            ),
+            remote=dict(
+                name=version,
+                value=version
+            )
+        )
+        needs_update = LooseVersion(current_version) < LooseVersion(version)
+
+        return information, not needs_update
+
+
 class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                    octoprint.plugin.AssetPlugin,
                    octoprint.plugin.StartupPlugin,
@@ -86,50 +128,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
     def get_settings_defaults(self):
         return dict(applyTheme=True, importantUpdate=True)
 
-    def _get_latest_version_info(self):
-        resp = requests.get(constants.GET_RELEASES_URL)
-        version_data = resp.json()
-        return version_data[0]
-
-    def _get_latest_version_number(self):
-        latest_version_info = self._get_latest_version_info()
-        return latest_version_info['name']
-
-    def _get_latest_version_zip_url(self):
-        # try and find the release asset whose format is 'zip'
-        latest_version_info = self._get_latest_version_info()
-        assets = latest_version_info['assets']['sources']
-        for asset in assets:
-            if asset['format'] == 'zip':
-                return asset['url']
-        # default to using a zip of the master branch
-        return constants.LATEST_ZIP_URL
-
-    def get_latest(self, target, check, full_data=False, online=True):
-        version = self._get_latest_version_number()
-        current_version = check.get("current")
-        information = dict(
-            local=dict(
-                name=current_version,
-                value=current_version,
-            ),
-            remote=dict(
-                name=version,
-                value=version
-            )
-        )
-        self.logger.info("current version: %s" % current_version)
-        self.logger.info("remote version: %s" % version)
-        needs_update = LooseVersion(current_version) < LooseVersion(version)
-        self.logger.info("needs update: %s" % needs_update)
-
-        # check if feature-breaking update is upcoming
-        if current_version == "2.0.0" and version == "x.x.x" and needs_update:
-            self.logger.info("Important Update Detected")
-            self.displayImportantUpdateAlert = True
-
-        return information, not needs_update
-
     def get_update_information(self):
         # Define the configuration for your plugin to use with the Software Update
         # Plugin here. See https://github.com/foosel/OctoPrint/wiki/Plugin:-Software-Update
@@ -139,12 +137,9 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 displayName="Canvas Plugin",
                 displayVersion=self._plugin_version,
                 current=self._plugin_version,
-                python_checker=self,
                 type="python_checker",
-                command="/home/pi/test-version.sh",
-
-                # update method: pip
-                pip=self._get_latest_version_zip_url(),
+                python_checker=CanvasPluginVersionChecker(),
+                pip=CanvasPluginVersionChecker().get_latest_version_zip_url(),
             )
         )
 
