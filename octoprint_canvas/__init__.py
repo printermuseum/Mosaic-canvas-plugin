@@ -31,27 +31,11 @@ class CanvasPluginVersionChecker:
     def __init__(self):
         pass
 
-    def _get_latest_version_info(self):
+    def get_latest(self, target, check, full_data=False, online=True):
         resp = requests.get(constants.GET_RELEASES_URL)
         version_data = resp.json()
-        return version_data[0]
-
-    def _get_latest_version_number(self):
-        latest_version_info = self._get_latest_version_info()
-        return latest_version_info['name']
-
-    def get_latest_version_zip_url(self):
-        # try and find the release asset whose format is 'zip'
-        latest_version_info = self._get_latest_version_info()
-        assets = latest_version_info['assets']['sources']
-        for asset in assets:
-            if asset['format'] == 'zip':
-                return asset['url']
-        # default to using a zip of the master branch
-        return constants.LATEST_ZIP_URL
-
-    def get_latest(self, target, check, full_data=False, online=True):
-        version = self._get_latest_version_number()
+        latest_version_info = version_data[0]
+        version = latest_version_info['name']
         current_version = check.get("current")
         information = dict(
             local=dict(
@@ -139,7 +123,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 current=self._plugin_version,
                 type="python_checker",
                 python_checker=CanvasPluginVersionChecker(),
-                pip=CanvasPluginVersionChecker().get_latest_version_zip_url(),
+                pip=constants.RELEASE_ZIP_URL
             )
         )
 
