@@ -47,7 +47,7 @@ class Router:
         self._print_job_file_size = ''
         self._print_job_file_modified = ''
         self._motor_state = False
-        self._print_job_file_path = ''
+        self._print_job_file_name = ''
         self._fan_state = 0
         self._print_job_status_name = ''
         self._activeSetupId = ''
@@ -367,19 +367,22 @@ class Router:
             elif topic == '/printer/start':
                 path = msg["payload"]["query"]["path"]
                 legs = path.split('/')
+                basename = ''
                 if legs[0] == 'device':
                     print_path = path
                     legs = legs[1:]
                     local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
                     for leg in legs:
                         local_path = os.path.join(local_path, leg)
+                    basename = os.path.basename(local_path)
                 else:
-                    print('start from external drive')
+                    self.logger.debug('external drive')
                     system = platform.system()
                     if system == 'Linux':
+                        # todo: test external drive print on linux
                         pass
                     elif system == 'Windows':
-                        print('coping file to windows local')
+                        self.logger.debug('copying file to windows local')
                         basename = os.path.basename(path)
                         local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'), basename)
                         copyfile(path, local_path)
@@ -387,6 +390,7 @@ class Router:
                 self._printer.select_file(local_path, sd=False, printAfterSelect=True)
                 self._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
                 self._print_job_file_path = print_path
+                self._print_job_file_name = basename
                 self._print_job_file_size = os.path.getsize(local_path)
                 timestamp = os.path.getmtime(local_path)
                 self._print_job_status_name = 'start'
@@ -394,8 +398,8 @@ class Router:
                 self._print_job_file_modified = datetime.datetime.utcfromtimestamp(timestamp).strftime(
                     '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
 
-                self._print_job_file_path = legs[len(legs) - 1]
-                self.logger.info('starting print: ' + self._print_job_file_path)
+                self._print_job_file_name = legs[len(legs) - 1]
+                self.logger.info('starting print: ' + self._print_job_file_name)
 
                 pass
             elif topic == '/printer/cancel':
