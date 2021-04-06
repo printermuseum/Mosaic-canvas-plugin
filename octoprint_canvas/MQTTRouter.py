@@ -112,6 +112,17 @@ class Router:
                         if abs(before_value - after_value) > 0.1:
                             has_significant_change = True
                             break
+                    elif path == 'state.printer.job.data.timeRemaining':
+                        threshold = 30;
+                        if after_value < 60:
+                            threshold = 5;
+                        if abs(before_value - after_value) > threshold:
+                            has_significant_change = True
+                            break
+                    elif path == 'state.printer.job.data.totalTime':
+                        if abs(before_value - after_value) > 30:
+                            has_significant_change = True
+                            break
                     else:
                         has_significant_change = True
                         break
