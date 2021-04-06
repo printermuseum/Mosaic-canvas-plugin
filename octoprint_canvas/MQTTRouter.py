@@ -394,11 +394,19 @@ class Router:
                         local_path = os.path.join(local_path, leg)
                     basename = os.path.basename(local_path)
                 else:
-                    self.logger.debug('external drive')
+                    self.logger.debug('start print from external drive')
                     system = platform.system()
                     if system == 'Linux':
-                        # todo: test external drive print on linux
-                        pass
+                        self.logger.debug('copying file to linux local')
+                        basename = os.path.basename(path)
+                        local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'), basename)
+                        if legs[1] == 'dev':
+                            ext_rel_legs = legs[3:]
+                            external_abs_path = '/mnt/mosaic/'
+                            for leg in ext_rel_legs:
+                                external_abs_path = os.path.join(external_abs_path, leg)
+                            copyfile(external_abs_path, local_path)
+                            print_path = 'device/' + basename
                     elif system == 'Windows':
                         self.logger.debug('copying file to windows local')
                         basename = os.path.basename(path)
@@ -440,9 +448,6 @@ class Router:
             elif topic == '/command':
                 self._printer.commands(msg["payload"]["query"]["command"])
                 time.sleep(1)
-                # transport = self._printer.get_transport()
-                # if transport is not None:
-                #     response_body = transport.read(8).decode('utf-8')
                 pass
             elif topic == '/storage':
                 path = None
@@ -470,10 +475,14 @@ class Router:
                         self.logger.debug('temp_drives: ' + str(temp_drives))
                         for drive in temp_drives:
                             drive = drive.split(':')
-                            drives.append(drive[0])
-                            for idx, drive in enumerate(drives):
-                                if drive == '':
-                                    del drives[idx]
+                            try:
+                                if 'PARTUUID' in drive[1]:
+                                    drives.append(drive[0])
+                                    for idx, drive in enumerate(drives):
+                                        if drive == '':
+                                            del drives[idx]
+                            except Exception as e:
+                                self.logger.error('error finding drive: ' + str(e))
                     elif system == 'Windows':
                         available_drives = ['%s:' % d for d in string.ascii_uppercase if os.path.exists('%s:' % d)]
                         for drive in available_drives:
@@ -507,15 +516,21 @@ class Router:
                             os.rename(os.path.join(self.plugin._settings.getBaseFolder(
                                 'uploads'), path), new_abs_path)
                         else:
-                            # todo: fix names on external drives for both oses
                             system = platform.system()
                             if system == 'Linux':
+                                old_abs_path = '/mnt/mosaic'
+                                for idx, leg in enumerate(old_legs):
+                                    if idx > 2:
+                                        old_abs_path = os.path.join(old_abs_path, leg)
+                                new_abs_path = '/mnt/mosaic'
+                                for idx, leg in enumerate(new_legs):
+                                    if idx > 2:
+                                        new_abs_path = os.path.join(new_abs_path, leg)
+                                os.popen('sudo mv ' + old_abs_path + ' ' + new_abs_path).read()
                                 pass
                             elif system == 'Windows':
-                                pass
-                            os.rename(os.path.join(self.plugin._settings.getBaseFolder('uploads'), path),
-                                      os.path.join(self.plugin._settings.getBaseFolder('uploads'),
-                                                   path))
+                                new_abs_path = new_path
+                                os.rename(path, new_path)
                             pass
                         response_status = 200
                         timestamp = os.path.getmtime(new_abs_path)
@@ -602,6 +617,7 @@ class Router:
             drive = "Device"
             path = msg["payload"]["query"]["path"]
             legs = path.split('/')
+            # local home for win and linux
             if legs[0] == 'device' and legs[len(legs) - 1] == '':
                 legs[0] = '';
                 if path[0:6] == 'device':
@@ -609,7 +625,8 @@ class Router:
                 content = self._file_manager.list_files(path=path)
                 if "local" in content:
                     for name, file in enumerate(content["local"]):
-                        if str(file).split('.')[-1] == 'gcode':
+                        if str(file).split('.')[-1] == 'gcode' or str(file).split('.')[-1] == 'g' or \
+                                str(file).split('.')[-1] == 'gco':
                             date = ''
                             if "date" in content["local"][file]:
                                 date = datetime.datetime.utcfromtimestamp(int(
@@ -630,8 +647,10 @@ class Router:
                                 "name": file,
                                 "dateModified": date
                             })
+            # external on linux
             if legs[0] == '' and legs[len(legs) - 1] == '':
                 legs = legs[1:-1]
+                # external home on linux
                 if legs and legs[0] == 'dev' and len(legs) == 2:
                     mounts = os.popen('mount').read()
                     mounts = mounts.split('\n')
@@ -661,11 +680,18 @@ class Router:
                             '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                         if os.path.isdir(test_path):
                             item = item + '/'
-                        files.append({
-                            "name": item,
-                            "dateModified": date
-                        })
+                            files.append({
+                                "name": item,
+                                "dateModified": date
+                            })
+                        elif item.split('.')[-1] == 'gcode' or item.split('.')[-1] == 'g' or \
+                                item.split('.')[-1] == 'gco':
+                            files.append({
+                                "name": item,
+                                "dateModified": date
+                            })
                     pass
+                # external sub folder on linux
                 elif legs and legs[0] == 'dev' and len(legs) > 2:
                     directory = '/mnt/mosaic'
                     for idx, leg in enumerate(legs):
@@ -678,11 +704,18 @@ class Router:
                             '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                         if os.path.isdir(test_path):
                             item = item + '/'
-                        files.append({
-                            "name": item,
-                            "dateModified": date
-                        })
+                            files.append({
+                                "name": item,
+                                "dateModified": date
+                            })
+                        elif item.split('.')[-1] == 'gcode' or item.split('.')[-1] == 'g' or \
+                                item.split('.')[-1] == 'gco':
+                            files.append({
+                                "name": item,
+                                "dateModified": date
+                            })
                     pass
+            # external on windows
             elif legs[len(legs) - 1] == '':
                 system = platform.system()
                 if system == 'Windows':
@@ -700,7 +733,8 @@ class Router:
                                     "name": item,
                                     "dateModified": date
                                 })
-                            if item.split('.')[-1] == 'gcode':
+                            elif item.split('.')[-1] == 'gcode' or item.split('.')[-1] == 'g' or \
+                                    item.split('.')[-1] == 'gco':
                                 files.append({
                                     "name": item,
                                     "dateModified": date
