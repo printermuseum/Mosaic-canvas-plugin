@@ -100,15 +100,15 @@ class Router:
                         has_significant_change = True
                         break
                     path_str = '.'.join(str(x) for x in path)
-                    if path_str == 'printer.data.temperature.nozzle.0.actual':
+                    if path_str == 'state.printer.data.temperature.nozzle.0.actual':
                         if abs(before_value - after_value) > 1:
                             has_significant_change = True
                             break
-                    elif path_str == 'printer.data.temperature.bed.actual':
+                    elif path == 'state.printer.data.temperature.bed.actual':
                         if abs(before_value - after_value) > 1:
                             has_significant_change = True
                             break
-                    elif path_str == 'printer.job.progress':
+                    elif path == 'state.printer.job.progress':
                         if abs(before_value - after_value) > 0.1:
                             has_significant_change = True
                             break
