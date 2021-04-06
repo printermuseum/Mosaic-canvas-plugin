@@ -584,22 +584,23 @@ class Router:
                 content = self._file_manager.list_files(path=path)
                 if "local" in content:
                     for name, file in enumerate(content["local"]):
-                        date = ''
-                        if "date" in content["local"][file]:
-                            date = datetime.datetime.utcfromtimestamp(int(
-                                content["local"][file]["date"])).strftime(
-                                '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-                        if content["local"][file]["type"] == 'folder':
-                            directory = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
-                            for leg in legs:
-                                directory = os.path.join(directory, leg)
-                            date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
-                                '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-                            file = file + '/'
-                        files.append({
-                            "name": file,
-                            "dateModified": date
-                        })
+                        if str(file).split('.')[-1] == 'gcode':
+                            date = ''
+                            if "date" in content["local"][file]:
+                                date = datetime.datetime.utcfromtimestamp(int(
+                                    content["local"][file]["date"])).strftime(
+                                    '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+                            if content["local"][file]["type"] == 'folder':
+                                directory = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
+                                for leg in legs:
+                                    directory = os.path.join(directory, leg)
+                                date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
+                                    '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+                                file = file + '/'
+                            files.append({
+                                "name": file,
+                                "dateModified": date
+                            })
             if legs[0] == '' and legs[len(legs) - 1] == '':
                 legs = legs[1:-1]
                 if legs and legs[0] == 'dev' and len(legs) == 2:
@@ -661,16 +662,15 @@ class Router:
                         directory = os.path.join(directory, str(leg))
                     temp_files = os.listdir(directory)
                     for item in temp_files:
-                        test_path = os.path.join(directory, item)
-                        date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
-                            '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-                        if os.path.isdir(test_path):
-                            item = item + '/'
-                            print(item + '/')
-                        files.append({
-                            "name": item,
-                            "dateModified": date
-                        })
+                            test_path = os.path.join(directory, item)
+                            date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
+                                '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+                            if os.path.isdir(test_path) or item.split('.')[-1] == 'gcode':
+                                item = item + '/'
+                                files.append({
+                                    "name": item,
+                                    "dateModified": date
+                                })
         except Exception as e:
             self.logger.error(traceback.print_exc())
             self.logger.error(e)
