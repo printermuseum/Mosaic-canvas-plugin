@@ -235,8 +235,8 @@ class Router:
                                     "target": self._temps["chamber"]["target"],
                                 },
                             },
-                            "fan": self._fan_state,
-                            "motor": self._motor_state,
+                            "fan": self.fan_state,
+                            "motor": self.motor_state,
                         },
                         "job": {
                             "name": self._print_job_file_name,
@@ -355,17 +355,14 @@ class Router:
                     time.sleep(1)
                 elif 0 < speed <= 100:
                     self._printer.commands("M106 S" + str(255*speed*.01))
-                self._fan_state = speed
-                    time.sleep(1)
+                time.sleep(1)
                 pass
             elif topic == '/printer/motor':
                 if msg["payload"]["query"]["on"]:
                     self._printer.commands("M17")  # enable motors
-                    self._motor_state = True
                     time.sleep(1)
                 else:
                     self._printer.commands("M18")  # disable motors
-                    self._motor_state = False
                     time.sleep(1)
                 pass
             elif topic == '/printer/temperature':
