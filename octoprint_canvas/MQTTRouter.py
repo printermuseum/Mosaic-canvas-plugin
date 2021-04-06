@@ -312,7 +312,7 @@ class Router:
                 response_body = self._get_state()
                 pass
             elif topic == '/printer/move':
-                print('payload: ', msg["payload"])
+                self.logger.debug('move payload: ', msg["payload"])
                 f, x, y, z, e = 51, 0, 0, 0, 0
                 if "f" in msg["payload"]["query"]:
                     f = msg["payload"]["query"]["f"] * 100
@@ -341,15 +341,15 @@ class Router:
                     self._printer.commands("M107")
                 elif 0 < speed < 100:
                     self._printer.commands("M106 S" + str(255*speed*.01))
-                self._fan_state = speed # todo: fix with future ack from printer
+                self._fan_state = speed
                 pass
             elif topic == '/printer/motor':
                 if msg["payload"]["query"]["on"]:
                     self._printer.commands("M17")  # enable motors
-                    self._motor_state = True # todo: fix with future ack from printer
+                    self._motor_state = True
                 else:
                     self._printer.commands("M18")  # disable motors
-                    self._motor_state = False # todo: fix with future ack from printer
+                    self._motor_state = False
                 pass
             elif topic == '/printer/temperature':
 
@@ -408,15 +408,11 @@ class Router:
                 pass
             elif topic == '/printer/pause':
                 printer_state = self._printer.get_state_id()
-                # todo: if printer state is not operational or printing
                 self._print_job_status_name = 'pausing'
-
-                # todo: wait for the printer to actual finish pausing.
                 self._printer.pause_print()
                 pass
             elif topic == '/printer/resume':
                 printer_state = self._printer.get_state_id()
-                # todo: if printer state is paused
                 self._printer.resume_print()
                 self._print_job_status_name = ''
 
@@ -451,7 +447,7 @@ class Router:
                     if system == 'Linux':
                         temp_drives = os.popen('sudo blkid /dev/sd*').read()
                         temp_drives = temp_drives.split('\n')
-                        print('temp_drives: ' + str(temp_drives))
+                        self.logger.debug('temp_drives: ' + str(temp_drives))
                         for drive in temp_drives:
                             drive = drive.split(':')
                             drives.append(drive[0])
@@ -513,13 +509,6 @@ class Router:
                 elif method == 'delete':
                     pass
                 pass
-            elif topic == '/calibration':
-                method = msg["payload"]["method"]
-                if method == 'GET':
-                    pass
-                elif method == 'POST':
-                    pass
-                pass
             elif topic == '/printer/connect':
                 port = None
                 baudrate = None
@@ -532,7 +521,7 @@ class Router:
                 self._printer.connect(port=port, baudrate=baudrate)
                 pass
             elif topic == '/palette/connect':
-                print('palette connect')
+                self.logger.info('palette connect')
                 self.plugin.canvas.palette_comm.send_message('connect')
             elif topic == '/palette/disconnect':
                 self.plugin.canvas.palette_comm.send_message('disconnect')
@@ -588,13 +577,10 @@ class Router:
             drive = "Device"
             path = msg["payload"]["query"]["path"]
             legs = path.split('/')
-
-
             if legs[0] == 'device' and legs[len(legs) - 1] == '':
                 legs[0] = '';
                 if path[0:6] == 'device':
                     path = path[6:]
-
                 content = self._file_manager.list_files(path=path)
                 if "local" in content:
                     for name, file in enumerate(content["local"]):
@@ -623,7 +609,7 @@ class Router:
                     for mount in mounts:
                         mount = mount.split(' ')
                         if mount[0] == path:
-                            print('found mounted path')
+                            self.logger.debug('found mounted path')
                             mounted = True
                     if mounted:
                         self.logger.debug('drive is mounted')
@@ -645,7 +631,6 @@ class Router:
                             '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                         if os.path.isdir(test_path):
                             item = item + '/'
-                            print(item + '/')
                         files.append({
                             "name": item,
                             "dateModified": date
@@ -663,7 +648,6 @@ class Router:
                             '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
                         if os.path.isdir(test_path):
                             item = item + '/'
-                            print(item + '/')
                         files.append({
                             "name": item,
                             "dateModified": date
@@ -672,7 +656,6 @@ class Router:
             elif legs[len(legs) - 1] == '':
                 system = platform.system()
                 if system == 'Windows':
-                    legs = legs
                     directory = ''
                     for leg in legs:
                         directory = os.path.join(directory, str(leg))
