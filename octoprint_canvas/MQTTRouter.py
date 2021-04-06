@@ -457,7 +457,8 @@ class Router:
                     elif system == 'Windows':
                         available_drives = ['%s:' % d for d in string.ascii_uppercase if os.path.exists('%s:' % d)]
                         for drive in available_drives:
-                            drives.append(drive)
+                            if drive != 'C:':
+                                drives.append(drive)
                     response_status = 200
                     response_body = {
                         "drives": drives
