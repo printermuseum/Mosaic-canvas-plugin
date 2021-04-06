@@ -602,13 +602,17 @@ class Router:
                                 date = datetime.datetime.utcfromtimestamp(int(
                                     content["local"][file]["date"])).strftime(
                                     '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-                            if content["local"][file]["type"] == 'folder':
-                                directory = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
-                                for leg in legs:
-                                    directory = os.path.join(directory, leg)
-                                date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
-                                    '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-                                file = file + '/'
+                                files.append({
+                                    "name": file,
+                                    "dateModified": date
+                                })
+                        if content["local"][file]["type"] == 'folder':
+                            directory = os.path.join(self.plugin._settings.getBaseFolder('uploads'))
+                            for leg in legs:
+                                directory = os.path.join(directory, leg)
+                            date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
+                                '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+                            file = file + '/'
                             files.append({
                                 "name": file,
                                 "dateModified": date
@@ -677,8 +681,13 @@ class Router:
                             test_path = os.path.join(directory, item)
                             date = datetime.datetime.utcfromtimestamp(os.stat(directory).st_mtime).strftime(
                                 '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-                            if os.path.isdir(test_path) or item.split('.')[-1] == 'gcode':
+                            if os.path.isdir(test_path):
                                 item = item + '/'
+                                files.append({
+                                    "name": item,
+                                    "dateModified": date
+                                })
+                            if item.split('.')[-1] == 'gcode':
                                 files.append({
                                     "name": item,
                                     "dateModified": date
