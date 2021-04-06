@@ -136,6 +136,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             if gcode == "M107":
                 # M107 -- set tracked fan speed to 0
                 self.canvas.mqtt.mqttRouter.fan_state = 0
+                self.canvas.mqtt.mqttRouter.broadcast_counter = -1
                 return
             if gcode == "M106":
                 # M106 Snn -- nn in [0..255] -- set tracked speed in [0..100]
@@ -145,12 +146,15 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                     pwm = float(pwm_str)
                     percentage = round(pwm * 100.0 / 255.0)
                     self.canvas.mqtt.mqttRouter.fan_state = percentage
+                    self.canvas.mqtt.mqttRouter.broadcast_counter = -1
                 return
             if gcode == "M17":
                 self.canvas.mqtt.mqttRouter.motor_state = True
+                self.canvas.mqtt.mqttRouter.broadcast_counter = -1
                 return
             if gcode == "M18":
                 self.canvas.mqtt.mqttRouter.motor_state = False
+                self.canvas.mqtt.mqttRouter.broadcast_counter = -1
                 return
         except Exception as e:
             if self.logger is not None:
