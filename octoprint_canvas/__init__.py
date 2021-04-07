@@ -16,6 +16,7 @@ from . import CanvasErrors
 import platform
 import logging
 import sys
+import octoprint.server
 
 try:
     from ruamel.yaml import YAML
@@ -53,6 +54,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         elif system == 'Windows':
             self.logger.critical(str(platform.system()) + ' - ' + str(platform.version()))
         self.logger.critical('Python - ' + sys.version)
+        self.logger.critical('OctoPrint: ' + str(octoprint.server.VERSION))
         self.errors = CanvasErrors.CanvasErrors(self)
         self.canvas = Canvas.Canvas(self)
         self.canvas.checkForRuamelVersion()
