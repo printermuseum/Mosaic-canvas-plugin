@@ -27,6 +27,32 @@ yaml.default_flow_style = False
 
 reM106 = re.compile("^M106.* S(\d+\.?\d*).*")
 
+
+class CanvasPluginVersionChecker:
+    def __init__(self):
+        pass
+
+    def get_latest(self, target, check, full_data=False, online=True):
+        resp = requests.get(constants.GET_RELEASES_URL)
+        version_data = resp.json()
+        latest_version_info = version_data[0]
+        version = latest_version_info['name']
+        current_version = check.get("current")
+        information = dict(
+            local=dict(
+                name=current_version,
+                value=current_version,
+            ),
+            remote=dict(
+                name=version,
+                value=version
+            )
+        )
+        needs_update = LooseVersion(current_version) < LooseVersion(version)
+
+        return information, not needs_update
+
+
 class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                    octoprint.plugin.AssetPlugin,
                    octoprint.plugin.StartupPlugin,
@@ -88,33 +114,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
     def get_settings_defaults(self):
         return dict(applyTheme=True, importantUpdate=True)
 
-    def get_latest(self, target, check, full_data=False, online=True):
-        resp = requests.get(constants.LATEST_VERSION_URL)
-        version_data = resp.json()
-        version = version_data[0]['name']
-        current_version = check.get("current")
-        information = dict(
-            local=dict(
-                name=current_version,
-                value=current_version,
-            ),
-            remote=dict(
-                name=version,
-                value=version
-            )
-        )
-        self.logger.info("current version: %s" % current_version)
-        self.logger.info("remote version: %s" % version)
-        needs_update = LooseVersion(current_version) < LooseVersion(version)
-        self.logger.info("needs update: %s" % needs_update)
-
-        # check if feature-breaking update is upcoming
-        if current_version == "2.0.0" and version == "x.x.x" and needs_update:
-            self.logger.info("Important Update Detected")
-            self.displayImportantUpdateAlert = True
-
-        return information, not needs_update
-
     def get_update_information(self):
         # Define the configuration for your plugin to use with the Software Update
         # Plugin here. See https://github.com/foosel/OctoPrint/wiki/Plugin:-Software-Update
@@ -124,12 +123,9 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 displayName="Canvas Plugin",
                 displayVersion=self._plugin_version,
                 current=self._plugin_version,
-                python_checker=self,
                 type="python_checker",
-                command="/home/pi/test-version.sh",
-
-                # update method: pip
-                pip=constants.PLUGIN_UPDATE_URL,
+                python_checker=CanvasPluginVersionChecker(),
+                pip=constants.RELEASE_ZIP_URL
             )
         )
 
