@@ -13,6 +13,11 @@ import platform
 import traceback
 from shutil import copyfile
 
+def getLog(msg, module='mqtt-router', topic=''):
+    if topic == '':
+        return '{ "msg": "' + msg + '", "module": "' + module +'" }'
+    else:
+        return '{ "msg": "' + msg + '", "module": "' + module +'", "topic": "' + topic +'" }'
 try:
     from ruamel.yaml import YAML
 except ImportError:
@@ -127,7 +132,7 @@ class Router:
                         has_significant_change = True
                         break
                 if has_significant_change:
-                    self.logger.info('state changed significantly: ' + str(result))
+                    self.logger.info(getLog('state changed significantly: ' + str(result)))
                     self.broadcast_counter = -1
 
     def _broadcast_state(self):
@@ -136,9 +141,10 @@ class Router:
             self.broadcast_counter += 1
             count = self.broadcast_counter
             if count == 0 or self._check_kth_power(count, 5):
-                self.logger.info("broadcasting state - " + str(count) + 's')
-                state = self._get_state()
                 broadcast_state_topic = self.get_hub_yaml()["mqtt"]["topics"]["broadcasts"]["stateTopic"]
+                self.logger.info(getLog("broadcasting state - " + str(count) + 's',
+                                        topic='broadcast/state'))
+                state = self._get_state()
                 self._most_recent_broadcast_state = state
                 response_msg = {
                     "header": {
@@ -171,7 +177,7 @@ class Router:
             if (job is not None) and ('filament' in job) and ('tool0' in job['filament']):
                 self._filament_length = job['filament']['tool0']['length']
         except Exception as e:
-            self.logger.error('error reading job: ' + str(e))
+            self.logger.error(getLog('error reading job: ' + str(e), topic="get/state"))
         try:
             get_temps = self._printer.get_current_temperatures()
             if get_temps != {}:
@@ -179,7 +185,7 @@ class Router:
             if "active-setup" in self.get_hub_yaml()["canvas-user"]:
                 self._activeSetupId = self.get_hub_yaml()["canvas-user"]["active-setup"]["id"]
         except KeyError as e:
-            self.logger.error('broadcast key error: ' + str(e))
+            self.logger.error(getLog('broadcast key error: ' + str(e), topic="get/state"))
 
         connection = self._printer.get_current_connection()
         connected_state = True
@@ -264,7 +270,7 @@ class Router:
                 }
             }
         except Exception as error:
-            self.logger.error('key error: ' + str(error))
+            self.logger.error(getLog('key error: ' + str(error), topic="get/state"))
 
     def router(self, topic, msg):
         try:
@@ -318,12 +324,12 @@ class Router:
             query = ''
             if 'payload' in msg and 'query' in msg['payload']:
                 query += ': ' + str(msg['payload']['query'])
-            self.logger.info('new message: ' + topic + query)
+            self.logger.info(getLog('new message: ' + topic + query))
             if topic == '/state':
                 response_body = self._get_state()
                 pass
             elif topic == '/printer/move':
-                self.logger.debug('move payload: ', msg["payload"])
+                self.logger.debug(getLog('move payload: ', msg["payload"], topic=topic))
                 f, x, y, z, e = 51, 0, 0, 0, 0
                 if "f" in msg["payload"]["query"]:
                     f = msg["payload"]["query"]["f"] * 100
@@ -336,7 +342,7 @@ class Router:
                     z = msg["payload"]["query"]["z"]
                 self._printer.jog(axes={"x": x, "y": y, "z": z}, speed=20000, relative=True)
                 if "e" in msg["payload"]["query"]:
-                    self.logger.info('extruding/retracting: ' + str(e))
+                    self.logger.info(getLog('extruding/retracting: ' + str(e), topic=topic))
                     e = msg["payload"]["query"]["e"]
                 self._printer.extrude(e)
                 time.sleep(1)
@@ -380,7 +386,6 @@ class Router:
                         self._printer.set_temperature(heater='tool0', value=msg["payload"]["query"][
                             "nozzle"][0])
                         time.sleep(1)
-
                 pass
             elif topic == '/printer/start':
                 path = msg["payload"]["query"]["path"]
@@ -394,10 +399,10 @@ class Router:
                         local_path = os.path.join(local_path, leg)
                     basename = os.path.basename(local_path)
                 else:
-                    self.logger.debug('start print from external drive')
+                    self.logger.debug(getLog('start print from external drive', topic=topic))
                     system = platform.system()
                     if system == 'Linux':
-                        self.logger.debug('copying file to linux local')
+                        self.logger.debug(getLog('copying file to linux local', topic=topic))
                         basename = os.path.basename(path)
                         local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'), basename)
                         if legs[1] == 'dev':
@@ -408,7 +413,7 @@ class Router:
                             copyfile(external_abs_path, local_path)
                             print_path = 'device/' + basename
                     elif system == 'Windows':
-                        self.logger.debug('copying file to windows local')
+                        self.logger.debug(getLog('copying file to windows local', topic=topic))
                         basename = os.path.basename(path)
                         local_path = os.path.join(self.plugin._settings.getBaseFolder('uploads'), basename)
                         copyfile(path, local_path)
@@ -425,7 +430,7 @@ class Router:
                     '%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
 
                 self._print_job_file_name = legs[len(legs) - 1]
-                self.logger.info('starting print: ' + self._print_job_file_name)
+                self.logger.info(getLog('starting print: ' + self._print_job_file_name, topic=topic))
 
                 time.sleep(1)
                 pass
@@ -472,7 +477,7 @@ class Router:
                     if system == 'Linux':
                         temp_drives = os.popen('sudo blkid /dev/sd*').read()
                         temp_drives = temp_drives.split('\n')
-                        self.logger.debug('temp_drives: ' + str(temp_drives))
+                        self.logger.debug(getLog('temp_drives: ' + str(temp_drives), topic=topic))
                         for drive in temp_drives:
                             drive = drive.split(':')
                             try:
@@ -482,7 +487,7 @@ class Router:
                                         if drive == '':
                                             del drives[idx]
                             except Exception as e:
-                                self.logger.error('error finding drive: ' + str(e))
+                                self.logger.error(getLog('error finding drive: ' + str(e), topic=topic))
                     elif system == 'Windows':
                         available_drives = ['%s:' % d for d in string.ascii_uppercase if os.path.exists('%s:' % d)]
                         for drive in available_drives:
@@ -558,7 +563,7 @@ class Router:
                 time.sleep(1)
                 pass
             elif topic == '/palette/connect':
-                self.logger.info('palette connect')
+                self.logger.info(getLog('palette connect', topic=topic))
                 self.plugin.canvas.palette_comm.send_message('connect')
                 time.sleep(1)
             elif topic == '/palette/disconnect':
@@ -579,7 +584,7 @@ class Router:
                 setup_id = msg["payload"]["query"]["id"]
                 self.get_hub_yaml()["canvas-user"]["active-setup"] = {}
                 self.get_hub_yaml()["canvas-user"]["active-setup"]["id"] = setup_id.encode('ascii')
-                self.logger.info('active setup updated')
+                self.logger.info(getLog('active setup updated', topic=topic))
                 self._activeSetupId = self.get_hub_yaml()["canvas-user"]["active-setup"]["id"]
                 self.save_hub_yaml()
             self._publishResponse(response_topic, req_msg_id, response_body, response_status)
@@ -658,20 +663,20 @@ class Router:
                     for mount in mounts:
                         mount = mount.split(' ')
                         if mount[0] == path:
-                            self.logger.debug('found mounted path')
+                            self.logger.debug(getLog('found mounted path', topic=topic))
                             mounted = True
                     if mounted:
-                        self.logger.debug('drive is mounted')
+                        self.logger.debug(getLog('drive is mounted', topic=topic))
                         unmount = os.popen('sudo umount /' + legs[0] + '/' + legs[1])
-                        self.logger.debug(unmount)
+                        self.logger.debug(getLog(unmount, topic=topic))
                     if os.path.exists('/mnt/mosaic'):
-                        self.logger.debug('mount path exists')
+                        self.logger.debug(getLog('mount path exists', topic=topic))
                     else:
-                        self.logger.debug('creating mount path')
+                        self.logger.debug(getLog('creating mount path', topic=topic))
                         os.popen('sudo mkdir -p /mnt/mosaic')
-                    self.logger.debug('ready to mount drive')
+                    self.logger.debug(getLog('ready to mount drive', topic=topic))
                     os.popen('sudo mount ' + path[0:-1] + ' /mnt/mosaic')
-                    self.logger.debug('drive mounted')
+                    self.logger.debug(getLog('drive mounted', topic=topic))
                     directory = '/mnt/mosaic'
                     temp_files = os.listdir(directory)
                     for item in temp_files:
@@ -740,6 +745,6 @@ class Router:
                                     "dateModified": date
                                 })
         except Exception as e:
-            self.logger.error(traceback.print_exc())
-            self.logger.error(e)
+            self.logger.error(getLog(traceback.print_exc()))
+            self.logger.error(getLog(e))
         return files

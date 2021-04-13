@@ -17,14 +17,15 @@ except ImportError:
     from ruamel.yaml.main import YAML
 yaml = YAML(typ="safe")
 yaml.default_flow_style = False
-
+def getLog(msg, module='mqtt'):
+    return '{ "msg": "' + msg + '", "module": "' + module +'" }'
 
 class MQTT:
     def __init__(self, plugin, downloadPrintFiles):
         self._mqtt = None
         self.logger = plugin.logger
         self._mqtt_connected = False
-        self.logger.debug("self._mqtt_connected = " + str(self._mqtt_connected))
+        self.logger.debug(getLog("self._mqtt_connected = " + str(self._mqtt_connected)))
         self.get_hub_yaml = plugin.get_hub_yaml
         self.replace_hub_yaml = plugin.replace_hub_yaml
         self.save_hub_yaml = plugin.save_hub_yaml
@@ -55,13 +56,13 @@ class MQTT:
 
     def mqtt_connect(self):
         if self.broker_endpoint is None:
-            self.logger.warn("Broker URL is None, can't connect to broker")
+            self.logger.warn(getLog("Broker URL is None, can't connect to broker"))
             return
 
         if self._mqtt is None:
             try:
                 if "mqtt" in self.get_hub_yaml():
-                    self.logger.debug(" found mqtt in yaml")
+                    self.logger.debug(getLog(" found mqtt in yaml"))
                     self.broker_endpoint = self.get_hub_yaml()["mqtt"]["broker"]["endpoint"]
                     self.broker_port = self.get_hub_yaml()["mqtt"]["broker"]["port"]
                     self.retain = self.get_hub_yaml()["mqtt"]["broker"]["retain"]
@@ -69,7 +70,7 @@ class MQTT:
                     self.health_topic = self.get_hub_yaml()["mqtt"]["topics"]["broadcasts"]["healthTopic"]
 
                 if "canvas-hub" in self.get_hub_yaml() and "clientId" in self.get_hub_yaml()["canvas-hub"]:
-                    self.logger.debug("found client id")
+                    self.logger.debug(getLog("found client id"))
                     self.client_id = self.get_hub_yaml()["canvas-hub"]["clientId"]
                 self._mqtt = mqtt.Client(client_id=self.client_id, clean_session=self.clean_session)
                 self._mqtt.tls_set_context(context=self._ssl_alpn())
@@ -77,18 +78,18 @@ class MQTT:
                 self._mqtt.on_connect = self._on_mqtt_connect
                 self._mqtt.on_disconnect = self._on_mqtt_disconnect
                 self._mqtt.on_message = self._on_mqtt_message
-                self.logger.debug("connect with mqtt")
-                self.logger.info("connecting to canvas")
+                self.logger.debug(getLog("connect with mqtt"))
+                self.logger.info(getLog("connecting to canvas"))
                 self._mqtt.connect(self.broker_endpoint, port=self.broker_port)
-                self.logger.debug("mqtt connection successful")
-                self.logger.info("successfully connected to canvas")
+                self.logger.debug(getLog("mqtt connection successful"))
+                self.logger.info(getLog("successfully connected to canvas"))
                 if self._mqtt.loop_start() == mqtt.MQTT_ERR_INVAL:
-                    self.logger.error("Could not start mqtt connection, loop_start returned "
-                                 "MQTT_ERR_INVAL")
+                    self.logger.error(getLog("Could not start mqtt connection, loop_start returned "
+                                 "MQTT_ERR_INVAL"))
             except Exception as e:
-                self.logger.error("exception main()")
-                self.logger.error("e obj:{}".format(vars(e)))
-                self.logger.error("message:{}".format(str(e)))
+                self.logger.error(getLog("exception main()"))
+                self.logger.error(getLog("e obj:{}".format(vars(e))))
+                self.logger.error(getLog("message:{}".format(str(e))))
                 traceback.print_exc(file=sys.stdout)
 
     def mqtt_disconnect(self, force=False):
@@ -124,8 +125,8 @@ class MQTT:
 
         if not self._mqtt_connected:
             if allow_queueing:
-                self.logger.debug("Not connected, enqueuing message: {topic} - {payload}".format(
-                    **locals()))
+                self.logger.debug(getLog("Not connected, enqueuing message: {topic} - {payload}".format(
+                    **locals())))
                 self._mqtt_publish_queue.append((topic, payload, qos))
                 return True
             else:
@@ -181,14 +182,14 @@ class MQTT:
             else:
                 reason = None
 
-            self.logger.error(reason if reason else "Connection to mqtt broker refused, "
-                                                  "unknown error")
+            self.logger.error(getLog(reason if reason else "Connection to mqtt broker refused, "
+                                                  "unknown error"))
             return
 
-        self.logger.debug("Connected to mqtt broker")
+        self.logger.debug(getLog("Connected to mqtt broker"))
         lw_topic = self.health_topic
         if lw_topic:
-            self.logger.debug("publishing alive to last will")
+            self.logger.debug(getLog("publishing alive to last will"))
             self._mqtt.publish(lw_topic, self._get_alive_message(True), qos=0, retain=self.retain)
 
         if self._mqtt_publish_queue:
@@ -207,7 +208,7 @@ class MQTT:
         if subbed_topics:
             self._mqtt.subscribe(subbed_topics)
         self._mqtt_connected = True
-        self.logger.debug("self._mqtt_connected = " + str(self._mqtt_connected))
+        self.logger.debug(getLog("self._mqtt_connected = " + str(self._mqtt_connected)))
         if self.on_connection_status_change is not None:
             self.on_connection_status_change(self._mqtt_connected)
 
@@ -216,13 +217,13 @@ class MQTT:
             return
 
         if not rc == 0:
-            self.logger.error("Disconnected from mqtt broker for unknown reasons (network error?), "
-                         "rc = {}".format(rc))
+            self.logger.error(getLog("Disconnected from mqtt broker for unknown reasons (network error?), "
+                         "rc = {}".format(rc)))
         else:
-            self.logger.info("Disconnected from mqtt broker")
+            self.logger.info(getLog("Disconnected from mqtt broker"))
 
         self._mqtt_connected = False
-        self.logger.debug("self._mqtt_connected = " + str(self._mqtt_connected))
+        self.logger.debug(getLog("self._mqtt_connected = " + str(self._mqtt_connected)))
         if self.on_connection_status_change is not None:
             self.on_connection_status_change(self._mqtt_connected)
 
@@ -238,12 +239,12 @@ class MQTT:
             topic, callback, args, kwargs = subscription
             if topic_matches_sub(topic, msg.topic):
                 args = [msg.topic, msg.payload] + args
-                self.logger.info('on message' + str(args))
+                self.logger.info(getLog('on message' + str(args)))
                 kwargs.update(dict(retained=msg.retain, qos=msg.qos))
                 try:
                     callback(*args, **kwargs)
                 except:
-                    self.logger.exception("Error while calling mqtt callback")
+                    self.logger.exception(getLog("Error while calling mqtt callback"))
 
     def _get_topic(self, topic_type):
         sub_topic = self.get_hub_yaml()["mqtt"]["publish"][topic_type + "Topic"]
@@ -264,7 +265,7 @@ class MQTT:
     def _ssl_alpn(self):
         try:
             #debug print opnessl version
-            self.logger.debug("open ssl version: {}".format(ssl.OPENSSL_VERSION))
+            self.logger.debug(getLog("open ssl version: {}".format(ssl.OPENSSL_VERSION)))
             root_ca_path = os.path.expanduser('~') + "/.mosaicdata/root-ca.crt"
             cert_path = os.path.expanduser('~') + "/.mosaicdata/certificate.pem.crt"
             private_path = os.path.expanduser('~') + "/.mosaicdata/private.pem.key"
@@ -275,7 +276,7 @@ class MQTT:
 
             return ssl_context
         except Exception as e:
-            self.logger.error("exception ssl_alpn()")
+            self.logger.error(getLog("exception ssl_alpn()"))
             raise e
 
     def _get_alive_message(self, alive):

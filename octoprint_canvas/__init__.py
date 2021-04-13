@@ -27,6 +27,9 @@ yaml.default_flow_style = False
 
 reM106 = re.compile("^M106.* S(\d+\.?\d*).*")
 
+def getLog(msg, module='init'):
+    return '{ "msg": "' + msg + '", "module": "' + module +'" }'
+
 
 class CanvasPluginVersionChecker:
     def __init__(self):
@@ -69,18 +72,18 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
     def on_after_startup(self):
         mosaic_log = os.path.join(self._settings.getBaseFolder('logs'), 'mosaic.log')
         self.logger = self.setup_logger("canvas", mosaic_log)
-        self.logger.info('---------------------')
-        self.logger.info('canvas plugin started')
+        self.logger.info(getLog('---------- Starting Canvas Plugin ----------'))
+        self.logger.info(getLog('canvas plugin started'))
         system = platform.system()
         print(platform.system())
         print(type(platform.system()))
         if system == 'Linux':
-            self.logger.critical(str(platform.system()) + ' - ' + str(
-                platform.linux_distribution()))
+            self.logger.critical(getLog(str(platform.system()) + ' - ' + str(
+                platform.linux_distribution())))
         elif system == 'Windows':
-            self.logger.critical(str(platform.system()) + ' - ' + str(platform.version()))
-        self.logger.critical('Python - ' + sys.version)
-        self.logger.critical('OctoPrint: ' + str(octoprint.server.VERSION))
+            self.logger.critical(getLog(str(platform.system()) + ' - ' + str(platform.version())))
+        self.logger.critical(getLog('Python - ' + sys.version))
+        self.logger.critical(getLog('OctoPrint: ' + str(octoprint.server.VERSION)))
         self.errors = CanvasErrors.CanvasErrors(self)
         self.canvas = Canvas.Canvas(self)
         self.canvas.checkForRuamelVersion()
@@ -195,7 +198,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                     self.canvas.updateIotConnectionOnUI()
             elif "Shutdown" in event:
                 pass
-
             elif "PrintStarted" in event:
                 self.canvas.mqtt.mqttRouter._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
                 self.canvas.mqtt.mqttRouter._print_job_file_path = 'device/' + payload['path']
@@ -225,7 +227,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
         except Exception as e:
             if self.logger:
-                self.logger.error(e)
+                self.logger.error(getLog(e))
 
     def _loadYAMLFile(self, yaml_file_path):
         yaml_file = open(yaml_file_path, "r")
@@ -271,7 +273,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
             # if, for some reason, yaml file is still missing a property
             if not all(key in self.hub_yaml for key in ("canvas-user", "canvas-hub", "versions")):
-                self.logger.info("Resetting YAML file to default")
+                self.logger.info(getLog("Resetting YAML file to default"))
                 self._writeYAMLFile(hub_file_path, constants.DEFAULT_YAML)
                 hub_yaml = self._loadYAMLFile(hub_file_path)
 
@@ -296,15 +298,14 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
     def setup_logger(self, name, log_file, level=logging.DEBUG):
         formatter = logging.Formatter(
-            fmt='HUB - %(asctime)s.%(msecs)03dZ - %(name)s - %(levelname)s - %(message)s',
-            datefmt='%Y-%m-%dT%H:%M:%S')
-        print('setting up logger')
+            fmt='{ "product": "canvas-hub", "datetime": "%(asctime)s.%(msecs)03dZ", "plugin": "%('
+                'name)s", '
+                '"type": "%(levelname)s", "details": %(message)s }', datefmt='%Y-%m-%dT%H:%M:%S')
         handler = logging.FileHandler(log_file)
         handler.setFormatter(formatter)
         logger = logging.getLogger(name)
         logger.setLevel(level)
         logger.addHandler(handler)
-        print('returning logger')
         return logger
 
 # If you want your plugin to be registered within OctoPrint under a different name than what you defined in setup.py
