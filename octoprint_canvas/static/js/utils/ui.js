@@ -144,6 +144,8 @@ const CanvasUI = {
       let message = ''
       if (status === "addUser") {
         message = `<h1 class="loading-overlay-message">Getting activation code...</h1>`;
+      } else if (status === "unlinkUser") {
+        message = `<h1 class="loading-overlay-message">Unlinking account...</h1>`;
       }
       $("body").append(`<div class="loading-overlay-container"><div class="loader"></div>
       ${message}

@@ -407,7 +407,7 @@ class Canvas:
         return False
 
     # 3. USER FUNCTIONS
-    def addUser(self, loginInfo):
+    def addUser(self):
         if self.device_registered:
             linked = self.checkLinkedAccount()
             if not linked:
@@ -415,6 +415,39 @@ class Canvas:
                 self.getActivationCode()
         else:
             self.updateUI({"command": "DeviceRegistrationError"})
+            raise Exception(constants.HUB_NOT_REGISTERED)
+
+    def unlinkUser(self):
+        if self.device_registered:
+            linked = self.checkLinkedAccount()
+            if linked:
+                if not self.accessTokenValid():
+                    self.get_hub_yaml()["canvas-hub"]["accessToken"] = self.getNewAccessToken()
+                    self.save_hub_yaml()
+                url = "https://" + BASE_URL_API + "devices/" + self.get_hub_yaml()["canvas-hub"]["device"]["id"] + \
+                      "/link"
+                access_token = self.get_hub_yaml()["canvas-hub"]["accessToken"]
+                headers = {"Authorization": "Bearer %s" % access_token}
+                response = requests.delete(url, headers=headers)
+                response_body = response.json()
+                if response.status_code >= 400:
+                    self.logger.error(getLog('Error unlinking account: ', response_body))
+                    self.updateUI({"command": "AccountUnlinkError"})
+                else:
+                    username = self.get_hub_yaml()["canvas-user"]["username"]
+                    self.get_hub_yaml()["canvas-user"] = {}
+                    self.save_hub_yaml()
+                    self.updateUsersOnUI()
+                    self.updateUI({
+                        "command": "AccountUnlinked",
+                        "data": {
+                            "username": username
+                        }
+                    })
+            else:
+                print('device is not linked to any account')
+        else:
+            self.updateUI({"command": "AccountUnlinkError"})
             raise Exception(constants.HUB_NOT_REGISTERED)
 
     def downloadPrintFiles(self, s3url, name):
@@ -437,10 +470,7 @@ class Canvas:
         self._plugin_manager.send_plugin_message(self._identifier, data)
 
     def checkLinkedAccount(self):
-        if "linkedAccountId" in self.get_hub_yaml()["canvas-hub"]["device"]:
-            return True
-        else:
-            return False
+        return "username" in self.get_hub_yaml()["canvas-user"]
 
     def getActivationCode(self):
         self.logger.debug(getLog('getting activation code'))

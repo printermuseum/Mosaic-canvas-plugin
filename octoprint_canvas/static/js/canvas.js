@@ -139,6 +139,23 @@ function CanvasViewModel(parameters) {
     })
   };
 
+  self.showUnlinkModal = () => {
+    $("body").on("click", (event) => {
+      if (event.target.classList.contains('unlink-confirm-btn')) {
+        CanvasUI.loadingOverlay(true, 'unlinkUser');
+        const payload = {
+          command: "unlinkUser",
+          data: {
+          },
+        };
+        self.ajaxRequest(payload).always(() => {
+          CanvasUI.loadingOverlay(false);
+        })
+      }
+    });
+    CanvasAlerts.unlinkUser()
+  };
+
   self.toggleTheme = () => {
     let applyTheme = self.settings.settings.plugins.canvas.applyTheme();
 
@@ -213,6 +230,9 @@ function CanvasViewModel(parameters) {
           break;
         case "AccountUnlinked":
           CanvasAlerts.userDeletedSuccess(message.data.username);
+          break;
+        case "AccountUnlinkError":
+          CanvasAlerts.AccountUnlinkError();
           break;
         case "CanvasDownload":
           if (message.status === "starting") {

@@ -53,4 +53,21 @@ const CanvasAlerts = {
       html: `Visit <a href="https://dev.canvas3d.co/connect?code=${activationCode}" target="_blank">Canvas</a> to link your account`
     });
   },
+  unlinkUser: () => {
+    return swal({
+      type: "info",
+      title: "Unlink Canvas account",
+      text: "Are you sure you would like to unlink this account?",
+      confirmButtonText: "Unlink",
+      showCancelButton: true,
+      confirmButtonClass: "unlink-confirm-btn",
+    });
+  },
+  AccountUnlinkError: () => {
+    return swal({
+      type: "info",
+      title: "Unable to unlink account from Hub",
+      text: `There seems to be an issue unlinking the account from your Canvas Hub. Please make sure you are connected to the Internet and try again.`
+    });
+  },
 };

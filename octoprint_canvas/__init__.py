@@ -166,6 +166,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
     def get_api_commands(self):
         return dict(
             addUser=["data"],
+            unlinkUser=["data"],
             changeImportantUpdateSettings=["condition"]
         )
 
@@ -175,7 +176,9 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             payload))
         try:
             if command == "addUser":
-                self.canvas.addUser(payload)
+                self.canvas.addUser()
+            elif command == "unlinkUser":
+                self.canvas.unlinkUser()
             elif command == "changeImportantUpdateSettings":
                 self.canvas.changeImportantUpdateSettings(payload["condition"])
             response = "POST request (%s) successful" % command
