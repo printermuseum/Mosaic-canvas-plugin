@@ -209,7 +209,9 @@ class Canvas:
                     self.logger.debug(getLog("got linked account data"))
                     # linked user ID and username available in response
                     response_body = response.json()
-                    self.get_hub_yaml()["canvas-user"] = response_body["user"]
+                    self.get_hub_yaml()["canvas-user"]["id"] = response_body["user"]["id"]
+                    self.get_hub_yaml()["canvas-user"]["username"] = response_body["user"][
+                        "username"]
                     self.save_hub_yaml()
                     self.updateUsersOnUI()
                 elif response.status_code == 204:
