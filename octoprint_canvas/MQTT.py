@@ -23,7 +23,6 @@ def getLog(msg, module='mqtt'):
 class MQTT:
     def __init__(self, plugin, downloadPrintFiles):
         self._mqtt = None
-        self.plugin = plugin
         self.logger = plugin.logger
         self._mqtt_connected = False
         self.logger.debug(getLog("self._mqtt_connected = " + str(self._mqtt_connected)))
@@ -79,8 +78,6 @@ class MQTT:
                 self._mqtt.on_connect = self._on_mqtt_connect
                 self._mqtt.on_disconnect = self._on_mqtt_disconnect
                 self._mqtt.on_message = self._on_mqtt_message
-                self.logger.debug(getLog("checking connection: " + str(
-                    self.plugin._connectivity_checker.online)))
                 self.logger.debug(getLog("connect with mqtt"))
                 self.logger.info(getLog("connecting to canvas"))
                 self._mqtt.connect(self.broker_endpoint, port=self.broker_port)
