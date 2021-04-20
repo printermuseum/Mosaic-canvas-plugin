@@ -175,7 +175,8 @@ class Router:
                 time_elapsed = data['progress']['printTime']
                 time_remaining = data['progress']['printTimeLeft']
                 time_total = time_elapsed + time_remaining
-            if (job is not None) and ('filament' in job) and ('tool0' in job['filament']):
+            if (job != None) and ('filament' in job) and (job['filament'] != None) and ('tool0' in \
+                    job['filament']):
                 self._filament_length = job['filament']['tool0']['length']
         except Exception as e:
             self.logger.error(getLog('error reading job: ' + str(e), topic="get/state"))
@@ -467,14 +468,16 @@ class Router:
                         temp_drives = os.popen('sudo blkid /dev/sd*').read()
                         temp_drives = temp_drives.split('\n')
                         self.logger.debug(getLog('temp_drives: ' + str(temp_drives), topic=topic))
+                        temp_drives.remove('')
                         for drive in temp_drives:
                             drive = drive.split(':')
                             try:
                                 if 'PARTUUID' in drive[1]:
-                                    drives.append(drive[0])
-                                    for idx, drive in enumerate(drives):
-                                        if drive == '':
-                                            del drives[idx]
+                                    temp_drives2 = []
+                                    temp_drives2.append(drive[0])
+                                    for idx, drive in enumerate(temp_drives2):
+                                        if drive != '':
+                                            drives.append(drive)
                             except Exception as e:
                                 self.logger.error(getLog('error finding drive: ' + str(e), topic=topic))
                     elif system == 'Windows':
@@ -483,21 +486,20 @@ class Router:
                             if drive != 'C:':
                                 drives.append(drive)
                     response_status = 200
-                    response_body = {
-                        "drives": drives
-                    }
+                    response_body = drives
                     pass
                 elif method == 'post':
-                    if "path" in msg["payload"]["query"]:
-                        files = self._get_folder_content(msg)
-                        response_body = {
-                            'files': files
-                        }
+                    # get folder content
+                    if "path" in msg["payload"]["query"] and "newPath" not in msg["payload"][\
+                            "query"]:
+                        files = self._get_folder_content(msg, topic)
+                        response_body = files
                         response_status = 200
 
-                    if "edit" in msg["payload"]["query"]:
-                        path = msg["payload"]["query"]["edit"]["path"]
-                        new_path = msg["payload"]["query"]["edit"]["newPath"]
+                    # edit file name
+                    if "newPath" in msg["payload"]["query"]:
+                        path = msg["payload"]["query"]["path"]
+                        new_path = msg["payload"]["query"]["newPath"]
                         old_legs = path.split('/')
                         new_legs = new_path.split('/')
                         if old_legs[0] == 'device':
@@ -610,7 +612,7 @@ class Router:
         candidate = k ** int(log(n, k))
         return candidate == n or k * candidate == n
 
-    def _get_folder_content(self, msg):
+    def _get_folder_content(self, msg, topic):
         files = []
         try:
             path = ''
@@ -740,6 +742,6 @@ class Router:
                                     "dateModified": date
                                 })
         except Exception as e:
-            self.logger.error(getLog(traceback.print_exc()))
-            self.logger.error(getLog(e))
+            self.logger.error(getLog(str(traceback.print_exc())))
+            self.logger.error(getLog(str(e)))
         return files
