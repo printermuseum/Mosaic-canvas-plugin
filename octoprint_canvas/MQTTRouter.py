@@ -60,6 +60,7 @@ class Router:
         self.palette_connected = False
         self.palette_port = ''
         self.broadcast_counter = 0
+        self.connected_state = False
         self._temps = {
             "tool0": {
                 "actual": 0,
@@ -188,18 +189,6 @@ class Router:
             self.logger.error(getLog('broadcast key error: ' + str(e), topic="get/state"))
 
         connection = self._printer.get_current_connection()
-        connected_state = True
-        if connection[0] == 'Closed' or connection[0] == 'Detecting serial connection' or \
-                connection[0] == 'Connecting':
-            connected_state = False
-        if connection[0] == 'Cancelling':
-            self._print_job_status_name = 'cancelling'
-        elif connection[0] == 'Pausing':
-            self._print_job_status_name = 'pausing'
-        if connection[0] == 'Paused':
-            self._print_job_status_name = 'paused'
-        if connection[0] == 'Operational':
-            self._print_job_status_name = True
         try:
             return {
                 "state": {
@@ -220,7 +209,7 @@ class Router:
                     },
                     "printer": {
                         "data": {
-                            "connected": connected_state,
+                            "connected": self.connected_state,
                             "serial": {
                                 "port": connection[1],
                                 "baud": connection[2],
@@ -329,7 +318,7 @@ class Router:
                 response_body = self._get_state()
                 pass
             elif topic == '/printer/move':
-                self.logger.debug(getLog('move payload: ', msg["payload"], topic=topic))
+                self.logger.debug(getLog('move payload: ', str(msg["payload"]), topic=topic))
                 f, x, y, z, e = 51, 0, 0, 0, 0
                 if "f" in msg["payload"]["query"]:
                     f = msg["payload"]["query"]["f"] * 100
@@ -560,7 +549,13 @@ class Router:
                     if msg["payload"]["query"]["comPort"] != "auto":
                         port = msg["payload"]["query"]["comPort"]
                 self._printer.connect(port=port, baudrate=baudrate)
-                time.sleep(1)
+                for count in range(0, 29):
+                    if self.connected_state == False:
+                        time.sleep(1)
+                if self.connected_state == False:
+                    #todo: failed to connect
+                    pass
+                self.broadcast_counter = -1
                 pass
             elif topic == '/palette/connect':
                 self.logger.info(getLog('palette connect', topic=topic))

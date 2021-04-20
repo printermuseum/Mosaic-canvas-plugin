@@ -27,7 +27,7 @@ yaml.default_flow_style = False
 
 reM106 = re.compile("^M106.* S(\d+\.?\d*).*")
 
-def getLog(msg, module='init'):
+def getLog(msg, module='init canvas'):
     return '{ "msg": "' + msg + '", "module": "' + module +'" }'
 
 
@@ -228,9 +228,20 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'paused'
             elif "PrintResumed" in event:
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
+            elif "PrinterStateChanged" in event:
+                self.canvas.mqtt.mqttRouter.broadcast_counter = -1
+                time.sleep(0.5)
+                if payload['state_id'] == 'DETECT_SERIAL' or payload['state_id'] == 'CONNECTING' \
+                        or payload['state_id'] == 'NONE' or payload['state_id'] == 'UNKNOWN' \
+                        or payload['state_id'] == 'CLOSED' or payload['state_id'] == 'ERROR' \
+                        or payload['state_id'] == 'CLOSED_WITH_ERROR' or payload['state_id'] == 'OFFLINE':
+                    self.canvas.mqtt.mqttRouter.connected_state = False
+                else:
+                    self.canvas.mqtt.mqttRouter.connected_state = True
         except Exception as e:
             if self.logger:
-                self.logger.error(getLog(e))
+                self.logger.error(getLog(str(e)))
+                self.logger.error(getLog(str(event)))
 
     def _loadYAMLFile(self, yaml_file_path):
         yaml_file = open(yaml_file_path, "r")
@@ -299,7 +310,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         data.read()
         data.close()
 
-    def setup_logger(self, name, log_file, level=logging.DEBUG):
+    def _setup_logger(self, name, log_file, level=logging.DEBUG):
         formatter = logging.Formatter(
             fmt='{ "product": "canvas-hub", "datetime": "%(asctime)s.%(msecs)03dZ", "plugin": "%('
                 'name)s", '
