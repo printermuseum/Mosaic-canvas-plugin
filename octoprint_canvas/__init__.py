@@ -68,7 +68,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.hub_yaml = None
         self.logger = None
         self.initialized = False
-        self.doneStartingUp = False
 
     # STARTUPPLUGIN
     def on_after_startup(self):
@@ -85,7 +84,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.logger.critical(getLog('OctoPrint: ' + str(octoprint.server.VERSION)))
         self.errors = CanvasErrors.CanvasErrors(self)
         self.logger.debug(self._connectivity_checker.online)
-        self.doneStartingUp = True
         if self._connectivity_checker.online and not self.initialized:
             self.init_canvas()
 
@@ -199,67 +197,66 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
     # EVENTHANDLERPLUGIN
     def on_event(self, event, payload):
-        if self.doneStartingUp:
-            try:
-                if "Startup" in event:
-                    self.displayImportantUpdateAlert = False
-                elif "ConnectivityChanged" in event:
-                    if self.logger:
-                        self.logger.debug('connectivity changed: event: ' + str(event) + ', '
-                                                                                         'payload: ' + str(payload))
-                    if not self.initialized and payload['new']:
-                        self.init_canvas();
-                        self.logger.info('done initializing canvas after connectivity changed')
-
-                elif "ClientOpened" in event:
-                    if self.canvas:
-                        if self.displayImportantUpdateAlert and self._settings.get(["importantUpdate"]):
-                            self.canvas.updateUI({"command": "importantUpdate", "data": "x.x.x"})
-                        self.canvas.updateUsersOnUI()
-                        self.canvas.updateIotConnectionOnUI()
-                elif "Shutdown" in event:
-                    pass
-                elif "PrintStarted" in event:
-                    self.canvas.mqtt.mqttRouter._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
-                    self.canvas.mqtt.mqttRouter._print_job_file_path = 'device/' + payload['path']
-                    self.canvas.mqtt.mqttRouter._print_job_file_size = payload['size']
-                    local_path = os.path.join(self.canvas._settings.getBaseFolder('uploads'), payload['path'])
-                    timestamp = os.path.getmtime(local_path)
-                    self.canvas.mqtt.mqttRouter._print_job_file_modified = datetime.datetime.fromtimestamp(
-                        timestamp).isoformat()[:-3] + 'Z'
-                    self.canvas.mqtt.mqttRouter._print_job_file_name = payload['name']
-                    self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
-                elif "PrintFailed" in event:
-                    if payload['reason'] != 'cancelled':
-                        # TODO specifically handle print error broadcasts somehow?
-                        pass
-                elif "PrintCancelling" in event:
-                    self.canvas.mqtt.mqttRouter._print_job_status_name = 'cancelling'
-                elif ("PrintDone" in event) or ("PrintCancelled" in event):
-                    self.canvas.mqtt.mqttRouter._print_job_start_time = ''
-                    self.canvas.mqtt.mqttRouter._print_job_file_path = ''
-                    self.canvas.mqtt.mqttRouter._print_job_file_size = ''
-                    self.canvas.mqtt.mqttRouter._print_job_file_modified = ''
-                    self.canvas.mqtt.mqttRouter._print_job_file_name = ''
-                    self.canvas.mqtt.mqttRouter._print_job_status_name = ''
-                elif "PrintPaused" in event:
-                    self.canvas.mqtt.mqttRouter._print_job_status_name = 'paused'
-                elif "PrintResumed" in event:
-                    self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
-                elif "PrinterStateChanged" in event:
-                    self.canvas.mqtt.mqttRouter.broadcast_counter = -1
-                    time.sleep(0.5)
-                    if payload['state_id'] == 'DETECT_SERIAL' or payload['state_id'] == 'CONNECTING' \
-                            or payload['state_id'] == 'NONE' or payload['state_id'] == 'UNKNOWN' \
-                            or payload['state_id'] == 'CLOSED' or payload['state_id'] == 'ERROR' \
-                            or payload['state_id'] == 'CLOSED_WITH_ERROR' or payload['state_id'] == 'OFFLINE':
-                        self.canvas.mqtt.mqttRouter.connected_state = False
-                    else:
-                        self.canvas.mqtt.mqttRouter.connected_state = True
-            except Exception as e:
+        try:
+            if "Startup" in event:
+                self.displayImportantUpdateAlert = False
+            elif "ConnectivityChanged" in event:
                 if self.logger:
-                    self.logger.error(getLog(str(e)))
-                    self.logger.error(getLog(str(event)))
+                    self.logger.debug('connectivity changed: event: ' + str(event) + ', '
+                                                                                     'payload: ' + str(payload))
+                if not self.initialized and payload['new']:
+                    self.init_canvas();
+                    self.logger.info('done initializing canvas after connectivity changed')
+
+            elif "ClientOpened" in event:
+                if self.canvas:
+                    if self.displayImportantUpdateAlert and self._settings.get(["importantUpdate"]):
+                        self.canvas.updateUI({"command": "importantUpdate", "data": "x.x.x"})
+                    self.canvas.updateUsersOnUI()
+                    self.canvas.updateIotConnectionOnUI()
+            elif "Shutdown" in event:
+                pass
+            elif "PrintStarted" in event:
+                self.canvas.mqtt.mqttRouter._print_job_start_time = datetime.datetime.utcnow().isoformat()[:-3] + 'Z'
+                self.canvas.mqtt.mqttRouter._print_job_file_path = 'device/' + payload['path']
+                self.canvas.mqtt.mqttRouter._print_job_file_size = payload['size']
+                local_path = os.path.join(self.canvas._settings.getBaseFolder('uploads'), payload['path'])
+                timestamp = os.path.getmtime(local_path)
+                self.canvas.mqtt.mqttRouter._print_job_file_modified = datetime.datetime.fromtimestamp(
+                    timestamp).isoformat()[:-3] + 'Z'
+                self.canvas.mqtt.mqttRouter._print_job_file_name = payload['name']
+                self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
+            elif "PrintFailed" in event:
+                if payload['reason'] != 'cancelled':
+                    # TODO specifically handle print error broadcasts somehow?
+                    pass
+            elif "PrintCancelling" in event:
+                self.canvas.mqtt.mqttRouter._print_job_status_name = 'cancelling'
+            elif ("PrintDone" in event) or ("PrintCancelled" in event):
+                self.canvas.mqtt.mqttRouter._print_job_start_time = ''
+                self.canvas.mqtt.mqttRouter._print_job_file_path = ''
+                self.canvas.mqtt.mqttRouter._print_job_file_size = ''
+                self.canvas.mqtt.mqttRouter._print_job_file_modified = ''
+                self.canvas.mqtt.mqttRouter._print_job_file_name = ''
+                self.canvas.mqtt.mqttRouter._print_job_status_name = ''
+            elif "PrintPaused" in event:
+                self.canvas.mqtt.mqttRouter._print_job_status_name = 'paused'
+            elif "PrintResumed" in event:
+                self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
+            elif "PrinterStateChanged" in event:
+                self.canvas.mqtt.mqttRouter.broadcast_counter = -1
+                time.sleep(0.5)
+                if payload['state_id'] == 'DETECT_SERIAL' or payload['state_id'] == 'CONNECTING' \
+                        or payload['state_id'] == 'NONE' or payload['state_id'] == 'UNKNOWN' \
+                        or payload['state_id'] == 'CLOSED' or payload['state_id'] == 'ERROR' \
+                        or payload['state_id'] == 'CLOSED_WITH_ERROR' or payload['state_id'] == 'OFFLINE':
+                    self.canvas.mqtt.mqttRouter.connected_state = False
+                else:
+                    self.canvas.mqtt.mqttRouter.connected_state = True
+        except Exception as e:
+            if self.logger:
+                self.logger.error(getLog(str(e)))
+                self.logger.error(getLog(str(event)))
 
     def _loadYAMLFile(self, yaml_file_path):
         yaml_file = open(yaml_file_path, "r")
