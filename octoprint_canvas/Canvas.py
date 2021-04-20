@@ -247,10 +247,14 @@ class Canvas:
 
     def updateIotConnectionOnUI(self):
         self.logger.info(getLog('updating IoT connection status in UI'))
+        userLinked = False
+        if 'canvas-user' in self.get_hub_yaml() and 'id' in self.get_hub_yaml()["canvas-user"]:
+            userLinked = True
         self.updateUI({
             "command": "UpdateIotConnection",
             "data": {
-                "iotConnected": self.mqtt_connected
+                "iotConnected": self.mqtt_connected,
+                "userLinked": userLinked
             },
         })
 

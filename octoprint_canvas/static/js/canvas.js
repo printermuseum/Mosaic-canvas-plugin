@@ -6,6 +6,7 @@ function CanvasViewModel(parameters) {
   self.files = parameters[2];
 
   self.iotConnected = ko.observable(false);
+  self.userLinked = ko.observable(false);
   self.users = ko.observable(null);
 
   self.applyTheme = ko.observable();
@@ -217,6 +218,7 @@ function CanvasViewModel(parameters) {
         case "UpdateIotConnection":
           console.log('UpdateIotConnection', message.data.iotConnected);
           self.iotConnected(message.data.iotConnected);
+          self.userLinked(message.data.userLinked);
           break;
         case "DeviceRegistrationError":
           CanvasAlerts.DeviceRegistrationError();
@@ -227,9 +229,11 @@ function CanvasViewModel(parameters) {
           break;
         case "AccountLinked":
           CanvasAlerts.userAddedSuccess(message.data.username);
+          self.userLinked(true);
           break;
         case "AccountUnlinked":
           CanvasAlerts.userDeletedSuccess(message.data.username);
+          self.userLinked(false);
           break;
         case "AccountUnlinkError":
           CanvasAlerts.AccountUnlinkError();
