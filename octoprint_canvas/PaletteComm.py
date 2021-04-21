@@ -18,8 +18,7 @@ class PaletteComm:
         self.logger.info(getLog('setting canvas plugin message reciever'))
         version = octoprint.server.VERSION
         version = version.split('.')
-
-        if version[1] > 3:
+        if int(version[1]) > 3:
             self._plugin_manager.register_message_receiver(self._on_message_v1_4)
         else:
             self._plugin_manager.register_message_receiver(self._on_message)
