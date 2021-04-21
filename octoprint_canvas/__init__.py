@@ -17,6 +17,8 @@ import platform
 import logging
 import sys
 import octoprint.server
+import threading
+import subprocess
 
 try:
     from ruamel.yaml import YAML
@@ -29,6 +31,22 @@ reM106 = re.compile("^M106.* S(\d+\.?\d*).*")
 
 def getLog(msg, module='init canvas'):
     return '{ "msg": "' + msg + '", "module": "' + module +'" }'
+
+ # For executing a shell command
+
+def ping(host):
+    """
+    Returns True if host (str) responds to a ping request.
+    Remember that a host may not respond to a ping (ICMP) request even if the host name is valid.
+    """
+
+    # Option for the number of packets as a function of
+    param = '-n' if platform.system().lower()=='windows' else '-c'
+
+    # Building the command. Ex: "ping -c 1 google.com"
+    command = ['ping', param, '1', host]
+
+    return subprocess.call(command) == 0
 
 
 class CanvasPluginVersionChecker:
@@ -68,6 +86,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.hub_yaml = None
         self.logger = None
         self.initialized = False
+        self.connectionThread = None
 
     # STARTUPPLUGIN
     def on_after_startup(self):
@@ -83,9 +102,28 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         self.logger.critical(getLog('Python - ' + sys.version))
         self.logger.critical(getLog('OctoPrint: ' + str(octoprint.server.VERSION)))
         self.errors = CanvasErrors.CanvasErrors(self)
-        self.logger.debug(self._connectivity_checker.online)
-        if self._connectivity_checker.online and not self.initialized:
+        self.logger.debug('ping google: ' + str(ping('google.com')))
+        if ping('google.com') and not self.initialized:
             self.init_canvas()
+        else:
+            self._startConnectionThread()
+
+    def _startConnectionThread(self):
+        self.logger.debug(getLog('starting connection thread'))
+        if self.connectionThread is None:
+            self.connectionThread = threading.Thread(target=self._connection)
+            self.connectionThread.daemon = True
+            self.connectionThread.start()
+
+    def _connection(self):
+        self.logger.debug('connection thread started')
+        self.logger.debug('connection 0: ' + str(ping('google.com')))
+        while ping('google.com') == False:
+            time.sleep(3)
+            self.logger.debug('connection: ' + str(ping('google.com')))
+            if ping('google.com') and not self.initialized:
+                self.init_canvas()
+        return
 
 
     def init_canvas(self):
