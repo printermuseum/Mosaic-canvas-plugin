@@ -426,6 +426,9 @@ class Router:
                 pass
             elif topic == '/printer/cancel':
                 self._printer.cancel_print()
+                for count in range(0, 29):
+                    if self._print_job_status_name == 'cancelling':
+                        time.sleep(1)
                 time.sleep(1)
                 pass
             elif topic == '/printer/pause':
