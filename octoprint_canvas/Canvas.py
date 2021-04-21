@@ -88,10 +88,8 @@ class Canvas:
         while not self.device_registered:
             if not "serial-number" in self.get_hub_yaml()["canvas-hub"]:
                 self.logger.debug(getLog("No serial-number found"))
-                name = str(randrange(1000)) + \
+                name = str(randrange(10000000000000)) + \
                     yaml.load(self._settings.config_yaml)["server"]["secretKey"]
-                #todo: dont use secret key as name
-                #todo: generate a timestamped version and add a salt param to ensure uniqueness
                 payload = {
                     "name": name,
                     "type": "canvas-hub",
