@@ -162,9 +162,13 @@ class Canvas:
             self.device_registered = True
             self.get_hub_yaml()["canvas-hub"].update(version=3)
             self.save_hub_yaml()
-            self.mqtt = MQTT.MQTT(self.plugin)
-            self.logger.debug(getLog('calling mqtt_connect'))
-            self.mqtt.mqtt_connect()
+            if self.mqtt_connected == False:
+                self.mqtt = MQTT.MQTT(self.plugin, self.downloadPrintFiles)
+                self.mqtt.on_connection_status_change = self.onMqttConnectionChange
+                self.logger.debug(getLog('calling mqtt_connect'))
+                self.mqtt.mqtt_connect()
+            self._getLinkedAccount()
+
         else:
             self.logger.debug(getLog("no refresh token from response"))
 
@@ -373,11 +377,7 @@ class Canvas:
         if self.get_hub_yaml()["canvas-hub"]:
             if "version" in self.get_hub_yaml()["canvas-hub"] and self.get_hub_yaml()["canvas-hub"]["version"] == 3:
                 self.logger.info(getLog("HUB version: 3"))
-                # todo: check if certs exist
                 self.device_registered = True
-                # todo: update hostname
-                # todo: get registered user
-
             if not "version" in self.get_hub_yaml()["canvas-hub"] or \
                     ("version" in self.get_hub_yaml()["canvas-hub"] and
                      self.get_hub_yaml()["canvas-hub"]["version"] == 2):
