@@ -194,38 +194,39 @@ class Canvas:
                 time.sleep(30)
 
     def _getLinkedAccount(self):
-        device = self.get_hub_yaml()["canvas-hub"]["device"]
-        if "id" in device:
-            if not self.accessTokenValid():
-                self.get_hub_yaml()["canvas-hub"]["accessToken"] = self.getNewAccessToken()
-                self.save_hub_yaml()
-            url = "https://" + BASE_URL_API + "devices/" + device["id"] + "/link"
-            headers = {
-                "content-type": "application/json",
-                "Authorization": "Bearer " + self.get_hub_yaml()["canvas-hub"]["accessToken"]
-            }
-            try:
-                self.logger.debug(getLog("getting linked account data"))
-                response = requests.get(url, headers=headers)
-                if response.status_code == 200:
-                    self.logger.debug(getLog("got linked account data"))
-                    # linked user ID and username available in response
-                    response_body = response.json()
-                    self.get_hub_yaml()["canvas-user"]["id"] = response_body["user"]["id"]
-                    self.get_hub_yaml()["canvas-user"]["username"] = response_body["user"][
-                        "username"]
+        if "canvas-hub" in self.get_hub_yaml() and "device" in self.get_hub_yaml()["canvas-hub"]:
+            device = self.get_hub_yaml()["canvas-hub"]["device"]
+            if "id" in device:
+                if not self.accessTokenValid():
+                    self.get_hub_yaml()["canvas-hub"]["accessToken"] = self.getNewAccessToken()
                     self.save_hub_yaml()
-                    self.updateUsersOnUI()
-                elif response.status_code == 204:
-                    self.logger.debug(getLog("no linked account"))
-                    # no linked user exists
-                    self.get_hub_yaml()["canvas-user"] = {}
-                    self.save_hub_yaml()
-                    self.updateUsersOnUI()
-                else:
-                    self.logger.error(getLog("error getting linked account data"))
-            except requests.exceptions.RequestException as e:
-                self.logger.error(getLog('request exception: ' + str(e)))
+                url = "https://" + BASE_URL_API + "devices/" + device["id"] + "/link"
+                headers = {
+                    "content-type": "application/json",
+                    "Authorization": "Bearer " + self.get_hub_yaml()["canvas-hub"]["accessToken"]
+                }
+                try:
+                    self.logger.debug(getLog("getting linked account data"))
+                    response = requests.get(url, headers=headers)
+                    if response.status_code == 200:
+                        self.logger.debug(getLog("got linked account data"))
+                        # linked user ID and username available in response
+                        response_body = response.json()
+                        self.get_hub_yaml()["canvas-user"]["id"] = response_body["user"]["id"]
+                        self.get_hub_yaml()["canvas-user"]["username"] = response_body["user"][
+                            "username"]
+                        self.save_hub_yaml()
+                        self.updateUsersOnUI()
+                    elif response.status_code == 204:
+                        self.logger.debug(getLog("no linked account"))
+                        # no linked user exists
+                        self.get_hub_yaml()["canvas-user"] = {}
+                        self.save_hub_yaml()
+                        self.updateUsersOnUI()
+                    else:
+                        self.logger.error(getLog("error getting linked account data"))
+                except requests.exceptions.RequestException as e:
+                    self.logger.error(getLog('request exception: ' + str(e)))
 
     def updateUsersOnUI(self):
         self.logger.info(getLog('updating usernames in UI'))
