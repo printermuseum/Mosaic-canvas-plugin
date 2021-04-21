@@ -580,7 +580,7 @@ class Router:
             elif topic == '/update-active-setup':
                 setup_id = msg["payload"]["query"]["id"]
                 self.get_hub_yaml()["canvas-user"]["active-setup"] = {}
-                self.get_hub_yaml()["canvas-user"]["active-setup"]["id"] = setup_id.encode('ascii')
+                self.get_hub_yaml()["canvas-user"]["active-setup"]["id"] = setup_id
                 self.logger.info(getLog('active setup updated', topic=topic))
                 self._activeSetupId = self.get_hub_yaml()["canvas-user"]["active-setup"]["id"]
                 self.save_hub_yaml()
