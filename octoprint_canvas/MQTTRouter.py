@@ -560,7 +560,10 @@ class Router:
                     if self.connected_state == False:
                         time.sleep(1)
                 if self.connected_state == False:
-                    #todo: failed to connect
+                    response_status = 504
+                    response_body = {
+                        "response": "The server was acting as a gateway or proxy and did not receive a timely response from the upstream server"
+                    }
                     pass
                 self.broadcast_counter = -1
                 pass
