@@ -60,7 +60,9 @@ class Router:
         self.palette_connected = False
         self.palette_port = ''
         self.broadcast_counter = 0
-        self.connected_state = False
+        connection = self._printer.get_current_connection()
+        self.connected_state = connection[1] and connection[2]
+
         self._temps = {
             "tool0": {
                 "actual": 0,
