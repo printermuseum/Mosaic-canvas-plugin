@@ -549,10 +549,10 @@ class Router:
             elif topic == '/printer/connect':
                 port = None
                 baudrate = None
-                if not msg["payload"]["query"]["autoConnect"]:
-                    if "baudrate" in msg["payload"]["query"]:
-                        if msg["payload"]["query"]["baudrate"] != "auto":
-                            baudrate = int(msg["payload"]["query"]["baudrate"])
+                if "baudrate" in msg["payload"]["query"]:
+                    if msg["payload"]["query"]["baudrate"] != "auto":
+                        baudrate = int(msg["payload"]["query"]["baudrate"])
+                if "comPort" in msg["payload"]["query"]:
                     if msg["payload"]["query"]["comPort"] != "auto":
                         port = msg["payload"]["query"]["comPort"]
                 self._printer.connect(port=port, baudrate=baudrate)
