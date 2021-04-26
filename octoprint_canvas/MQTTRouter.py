@@ -570,7 +570,15 @@ class Router:
             elif topic == '/palette/connect':
                 self.logger.info(getLog('palette connect', topic=topic))
                 self.plugin.canvas.palette_comm.send_message('connect')
-                time.sleep(1)
+                for count in range(0, 29):
+                    if self.palette_connected == False:
+                        time.sleep(1)
+                if self.palette_connected == False:
+                    response_status = 504
+                    response_body = {
+                        "response": "The server was acting as a gateway or proxy and did not receive a timely response from the upstream server"
+                    }
+                self.broadcast_counter = -1
             elif topic == '/palette/disconnect':
                 self.plugin.canvas.palette_comm.send_message('disconnect')
                 time.sleep(1)
