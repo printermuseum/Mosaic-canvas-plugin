@@ -1,11 +1,11 @@
-import cgitb
-cgitb.enable(format='text')
 import traceback
+def getLog(msg, module='canvas-error'):
+    return '{ "msg": "' + str(msg) + '", "module": "' + module +'" }'
 
 class CanvasErrors:
     def __init__(self, plugin):
-        self._logger = plugin._logger
+        self.logger = plugin.logger
 
     def errorHandler(self, error):
-        print(error)
-        print(traceback.format_exc())
+        self.logger.info(getLog(error))
+        self.logger.info(traceback.format_exc())

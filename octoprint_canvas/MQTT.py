@@ -18,7 +18,7 @@ except ImportError:
 yaml = YAML(typ="safe")
 yaml.default_flow_style = False
 def getLog(msg, module='mqtt'):
-    return '{ "msg": "' + msg + '", "module": "' + module +'" }'
+    return '{ "msg": "' + str(msg) + '", "module": "' + module +'" }'
 
 class MQTT:
     def __init__(self, plugin, downloadPrintFiles):
@@ -51,7 +51,7 @@ class MQTT:
             if "canvas-hub" in self.get_hub_yaml():
                 self.client_id = self.get_hub_yaml()["canvas-hub"]["clientId"]
         except KeyError as keyError:
-            print('keyError: ', keyError)
+            self.logger.error(str(keyError))
         self.mqttRouter = MQTTRouter.Router(self, plugin, downloadPrintFiles)
 
     def mqtt_connect(self):

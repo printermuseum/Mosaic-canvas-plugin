@@ -36,8 +36,7 @@ class Canvas:
         self._identifier = plugin._identifier
         self._settings = plugin._settings
         self._plugin_version = plugin._plugin_version
-        # self.aws_connection = False
-        self.hub_registered = False  # todo: replace with self.device_registered
+        self.hub_registered = False
         self.get_hub_yaml = plugin.get_hub_yaml
         self.replace_hub_yaml = plugin.replace_hub_yaml
         self.save_hub_yaml = plugin.save_hub_yaml
@@ -416,7 +415,7 @@ class Canvas:
         if self.device_registered:
             linked = self.checkLinkedAccount()
             if not linked:
-                print('device is registered and not linked')
+                self.logger.info(getLog('device is registered and not linked'))
                 self.getActivationCode()
         else:
             self.updateUI({"command": "DeviceRegistrationError"})
@@ -450,7 +449,7 @@ class Canvas:
                         }
                     })
             else:
-                print('device is not linked to any account')
+                self.logger.info(getLog('device is not linked to any account'))
         else:
             self.updateUI({"command": "AccountUnlinkError"})
             raise Exception(constants.HUB_NOT_REGISTERED)
@@ -514,15 +513,6 @@ class Canvas:
     def accessTokenValid(self):
         self.logger.info(getLog('access token valid'))
         public_string = "b" + self._readFile(self.public_path)
-
-        # header, claims = jwt.verify_jwt(self.get_hub_yaml()["canvas-hub"]["accessToken"], public_string, ['RS256'])
-
-        # print('Headers: ' + str(header))
-        # print('claims: ' + str(claims))
-        # decoded_jwt = jwt.decode(self.get_hub_yaml()["canvas-hub"]["accessToken"], public_string,
-        #                          options={"verify_signature": False})
-        #
-        # return True if ('exp' in decoded_jwt and decoded_jwt['exp'] > int(time.time())) else False
         return False
 
 

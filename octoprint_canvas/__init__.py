@@ -266,7 +266,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'start'
             elif "PrintFailed" in event:
                 if payload['reason'] != 'cancelled':
-                    # TODO specifically handle print error broadcasts somehow?
                     pass
             elif "PrintCancelling" in event:
                 self.canvas.mqtt.mqttRouter._print_job_status_name = 'cancelling'
