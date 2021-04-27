@@ -307,7 +307,9 @@ class Router:
         try:
             req_origin_id = msg["header"]["originID"]
             device_id = self.get_hub_yaml()["canvas-hub"]["device"]["id"]
-            response_topic = 'canvas-development/devices/' + device_id + '/' + req_origin_id + '/response' + topic
+            topic_prefix = self.get_hub_yaml()["mqtt"]["publish"]["topicPrefix"]
+            response_topic = topic_prefix + '/devices/' + device_id + '/' + req_origin_id + \
+                                          '/response' + topic
             req_msg_id = msg["header"]["msgID"]
             response_status = 204
             response_body = {
