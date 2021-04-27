@@ -30,7 +30,7 @@ On your OctoPrint server, manually install this plugin via the Plugin Manager us
 ### 2. Add a Canvas Hub to your Canvas Setups
 ![Add to setups](extras/onboarding6.png)
 
-### 3. Send a sliced project to your setup from the buttom on the bottom right
+### 3. Send a sliced project to your 'Send to setup' button on the bottom right
 ![Upload project](extras/onboarding7.png)
 
 ## Authors
