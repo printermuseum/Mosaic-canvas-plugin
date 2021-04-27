@@ -2,4 +2,6 @@
 .DS_Store
 prepros-6.config
 .vscode/
+.idea/
 .env
+venv*

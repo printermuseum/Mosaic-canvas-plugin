@@ -16,48 +16,58 @@ const CanvasAlerts = {
   userAddedSuccess: username => {
     return swal({
       type: "success",
-      title: "CANVAS user successfully added",
-      text: `${username} is now linked to this CANVAS Hub.`
-    });
-  },
-  userExistsAlready: username => {
-    return swal({
-      type: "info",
-      title: "CANVAS user already linked",
-      text: `${username} is already linked to this CANVAS Hub.`
-    });
-  },
-  userInvalidCredentials: () => {
-    return swal({
-      type: "error",
-      title: "Incorrect Login Information",
-      text: "User credentials are incorrect. Please try again."
+      title: "Canvas user successfully added",
+      text: `${username} is now linked to this Canvas Hub.`
     });
   },
   userDeletedSuccess: username => {
     return swal({
       type: "success",
-      title: "CANVAS user successfully removed",
-      text: `${username} is now removed from this CANVAS Hub.`
+      title: "Canvas user successfully removed",
+      text: `${username} is now removed from this Canvas Hub.`
     });
   },
-  hubNotRegistered: () => {
+  DeviceRegistrationError: () => {
     return swal({
       type: "info",
-      title: "CANVAS Hub not registered yet",
-      text: `There seems to be an issue registering your CANVAS Hub. Please make sure you are connected to the Internet and try again.`
+      title: "Unable to register Hub with Canvas",
+      text: `There seems to be an issue registering your Canvas Hub with the server. Please make sure you are connected to the Internet and try again.`
     });
   },
   importantUpdate: version => {
     return swal({
       type: "info",
       title: `Important Update (Version ${version})`,
-      html: `CANVAS Plugin - Version ${version} is available for download.
-      <br /><br />This version of the plugin contains important changes that allow a more stable connection to CANVAS. Due to changes on the CANVAS servers to facilitate these improvements, this update is required for 'Send to CANVAS Hub' functionality.
+      html: `Canvas Plugin - Version ${version} is available for download.
+      <br /><br />This version of the plugin contains important changes that allow a more stable connection to Canvas. Due to changes on the Canvas servers to facilitate these improvements, this update is required for 'Send to Canvas Hub' functionality.
       <br /><br />We apologize for the inconvenience.`,
       input: "checkbox",
       inputClass: "update-checkbox",
       inputPlaceholder: "Don't show me this again"
+    });
+  },
+  newActivationCode: activationCode => {
+    return swal({
+      type: "success",
+      title: `Your Activation Code is ${activationCode}`,
+      html: `Visit <a href="https://canvas3d.io/connect?code=${activationCode}" target="_blank">Canvas</a> to link your account`
+    });
+  },
+  unlinkUser: () => {
+    return swal({
+      type: "info",
+      title: "Unlink Canvas account",
+      text: "Are you sure you would like to unlink this account?",
+      confirmButtonText: "Unlink",
+      showCancelButton: true,
+      confirmButtonClass: "unlink-confirm-btn",
+    });
+  },
+  AccountUnlinkError: () => {
+    return swal({
+      type: "info",
+      title: "Unable to unlink account from Hub",
+      text: `There seems to be an issue unlinking the account from your Canvas Hub. Please make sure you are connected to the Internet and try again.`
     });
   },
 };

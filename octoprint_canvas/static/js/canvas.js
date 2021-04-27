@@ -5,20 +5,18 @@ function CanvasViewModel(parameters) {
   self.appearance = parameters[1];
   self.files = parameters[2];
 
-  self.userInput = ko.observable();
-  self.password = ko.observable();
-  self.connectionStatus = ko.observable();
-  self.connectionInfoHeading = ko.observable();
-  self.connectionInfoBody = ko.observable();
-  self.users = ko.observable([]);
+  self.iotConnected = ko.observable(false);
+  self.userLinked = ko.observable(false);
+  self.users = ko.observable(null);
+
   self.applyTheme = ko.observable();
   self.brand = ko.computed(function () {
-    return self.applyTheme() ? "CANVAS Hub" : "OctoPrint";
+    return self.applyTheme() ? "Canvas Hub" : "OctoPrint";
   });
 
   self.modifyAppearanceVM = () => {
     self.appearance.name.subscribe(function () {
-      if (self.appearance.name() === "CANVAS Hub" || self.appearance.name() === "OctoPrint") {
+      if (self.appearance.name() === "Canvas Hub" || self.appearance.name() === "OctoPrint") {
         self.appearance.name("");
       }
     });
@@ -108,8 +106,16 @@ function CanvasViewModel(parameters) {
   };
 
   self.onEventFileAdded = payload => {
-    if ($("body").find(`.canvas-progress-bar .file-download-name:contains("${payload.name}")`)) {
-      CanvasUI.updateFileReady(payload.name);
+    let name = payload.name.split('.')
+    if (name[name.length - 1] === 'gcode') {
+      name.pop()
+      if (name[name.length - 1] === 'mcf') {
+        name.pop()
+      }
+    }
+    name = name.join('.')
+    if ($("body").find(`.canvas-progress-bar .file-download-name:contains("${name}")`)) {
+      CanvasUI.updateFileReady(name);
     }
   };
 
@@ -124,45 +130,34 @@ function CanvasViewModel(parameters) {
 
   self.addUser = () => {
     CanvasUI.loadingOverlay(true, 'addUser');
-    const propertyName = self.userInput().includes("@") ? "email" : "username"
     const payload = {
       command: "addUser",
       data: {
-        [propertyName]: self.userInput(),
-        password: self.password(),
       },
     };
-    self.ajaxRequest(payload).always(value => {
-      $(".add-user input").val("");
+    self.ajaxRequest(payload).always(() => {
       CanvasUI.loadingOverlay(false);
     })
   };
 
-  self.handleAWSConnection = data => {
-    let textToDisplay = ["", "", ""];
-    if (data.data === true) {
-      textToDisplay = ["Connected", "Connected to CANVAS", "Your Hub is properly connected to CANVAS"];
-    } else {
-      textToDisplay[0] = "Not Connected";
-      textToDisplay[1] = "Not connected to CANVAS";
-      if (data.reason === "account") {
-        textToDisplay[2] = "No CANVAS accounts linked to this Hub. Please make sure you have at least 1 CANVAS account linked to enable the connection.";
-      } else if (data.reason === "server") {
-        textToDisplay[2] = `There seems to be an issue connecting to CANVAS.
-        The plugin will automatically try to re-connect until the connection is re-established.
-        In the meanwhile, please download your CANVAS files manually and upload them to the Hub.`;
+  self.showUnlinkModal = () => {
+    $("body").on("click", (event) => {
+      if (event.target.classList.contains('unlink-confirm-btn')) {
+        CanvasUI.loadingOverlay(true, 'unlinkUser');
+        const payload = {
+          command: "unlinkUser",
+          data: {
+          },
+        };
+        self.ajaxRequest(payload).always(() => {
+          CanvasUI.loadingOverlay(false);
+        })
       }
-    }
-    self.connectionStatus(textToDisplay[0]);
-    self.connectionInfoHeading(textToDisplay[1]);
-    self.connectionInfoBody(textToDisplay[2]);
+    });
+    CanvasAlerts.unlinkUser()
   };
 
-  self.toggleStatusInfo = () => {
-    $(".connection-info-text").toggle(50);
-  };
-
-  self.toggleTheme = condition => {
+  self.toggleTheme = () => {
     let applyTheme = self.settings.settings.plugins.canvas.applyTheme();
 
     // Apply theme immediately
@@ -217,36 +212,39 @@ function CanvasViewModel(parameters) {
 
   // Receive messages from the OctoPrint server
   self.onDataUpdaterPluginMessage = (pluginIdent, message) => {
+    console.log(message);
     if (pluginIdent === "canvas") {
       switch (message.command) {
-        case "DisplayRegisteredUsers":
-          self.users(message.data);
+        case "UpdateIotConnection":
+          console.log('UpdateIotConnection', message.data.iotConnected);
+          self.iotConnected(message.data.iotConnected);
+          self.userLinked(message.data.userLinked);
           break;
-        case "AWS":
-          self.handleAWSConnection(message);
+        case "DeviceRegistrationError":
+          CanvasAlerts.DeviceRegistrationError();
           break;
-        case "UserConnectedToHUB":
+        case "UpdateLinkedUsers":
+          console.log('UpdateLinkedUsers', message.data.users);
+          self.users(message.data.users);
+          break;
+        case "AccountLinked":
           CanvasAlerts.userAddedSuccess(message.data.username);
+          self.userLinked(true);
           break;
-        case "UserAlreadyExists":
-          CanvasAlerts.userExistsAlready(message.data.username);
+        case "AccountUnlinked":
+          CanvasAlerts.userDeletedSuccess(message.data.username);
+          self.userLinked(false);
           break;
-        case "invalidUserCredentials":
-          CanvasAlerts.userInvalidCredentials();
+        case "AccountUnlinkError":
+          CanvasAlerts.AccountUnlinkError();
           break;
-        case "UserDeleted":
-          CanvasAlerts.userDeletedSuccess(message.data);
-          break;
-        case "hubNotRegistered":
-          CanvasAlerts.hubNotRegistered();
-          break;
-        case "CANVASDownload":
+        case "CanvasDownload":
           if (message.status === "starting") {
-            CanvasUI.displayNotification(message.data);
+            CanvasUI.startDownload(message.data.filename);
           } else if (message.status === "downloading") {
-            CanvasUI.updateDownloadProgress(message.data);
+            CanvasUI.updateDownloadProgress(message.data.filename, message.data.progress);
           } else if (message.status === "received") {
-            CanvasUI.updateFileReceived(message.data);
+            CanvasUI.updateFileReceived(message.data.filename);
           }
           break;
         case "importantUpdate":
@@ -254,6 +252,9 @@ function CanvasViewModel(parameters) {
             self.changeImportantUpdateSettings(event.target.checked);
           });
           CanvasAlerts.importantUpdate(message.data);
+          break;
+        case "newActivationCode":
+          CanvasAlerts.newActivationCode(message.data);
           break;
         default:
         // do nothing

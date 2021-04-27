@@ -2,7 +2,7 @@
 API_SUCCESS = 200
 API_FAILURE = 500
 
-# GET USER ERROR MESSAGEs
+# GET USER ERROR MESSAGES
 HUB_NOT_REGISTERED = "HUB is not registered yet. Cannot add user."
 USER_ALREADY_LINKED = "User already registered to HUB."
 INVALID_USER_CREDENTIALS = "Invalid user credentials. Cannot add user"
@@ -13,8 +13,8 @@ SHADOW_CLIENT_HOST = "a6xr6l0abc72a-ats.iot.us-east-1.amazonaws.com"
 
 # SOFTWARE UPDATE
 GITLAB_PROJECT_ID = 8332728
-LATEST_VERSION_URL = "https://gitlab.com/api/v4/projects/%s/releases" % GITLAB_PROJECT_ID
-PLUGIN_UPDATE_URL = "https://gitlab.com/mosaic-mfg/canvas-plugin/-/archive/master/canvas-plugin-master.zip"
+GET_RELEASES_URL = "https://gitlab.com/api/v4/projects/%s/releases" % GITLAB_PROJECT_ID
+RELEASE_ZIP_URL = "https://gitlab.com/mosaic-mfg/canvas-plugin/-/archive/{target}/canvas-plugin-{target}.zip"
 
 # DEFAULT YAML FILE HUB TEMPLATE
 DEFAULT_YAML = (
@@ -22,12 +22,29 @@ DEFAULT_YAML = (
         'versions': {
             'turquoise': '1.0.0',
             'global': '0.1.0',
-            'canvas-plugin': '0.1.0',
+            'canvas-plugin': '3.0.0',
             'palette-plugin': '0.2.0',
             'data-version': '0.0.1'
         },
         'canvas-hub': {},
-        'canvas-users': {}
+        'canvas-user': {},
+        'mqtt': {
+            'broker': {
+                'endpoint': 'a6xr6l0abc72a-ats.iot.us-east-1.amazonaws.com',
+                'port': 443,
+                'protocol': 'x-amzn-mqtt-ca',
+                'retain': False,
+                'cleanSession': False,
+            },
+            'publish': {
+                'topicPrefix': 'canvas',
+                'originName': 'simcoe',
+            },
+            'topics': {
+                'requests': {},
+                'broadcasts': {}
+            }
+        },
     }
 )
 
