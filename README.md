@@ -12,20 +12,29 @@ On your OctoPrint server, manually install this plugin via the Plugin Manager us
 
 ### 1. Connect Canvas accounts to OctoPrint
 
-![Canvas user added](extras/CanvasUserAdded.png)
+#### a. Go to Canvas tab
+![Canvas user added](extras/onboarding1.png)
 
-### 2. Send files from Canvas...
+#### b. Generate activation code
+![Canvas user added](extras/onboarding2.png)
 
-![Canvas file sending](extras/CanvasFileSending.png)
+#### c. Click on the Canvas link to activate device
+![Canvas user added](extras/onboarding3.png)
 
-### 3. To OctoPrint
+#### d. Look for the green light next to your device for a successful connection
+![Canvas user added](extras/onboarding4.png)
 
-![Canvas file received](extras/CanvasFileReceived.png)
+#### e. Congrats! You have successfully linked your Canvas Hub and Canvas
+![Canvas user added](extras/onboarding5.png)
+
+### 2. Add a Canvas Hub to your Canvas Setups
+![Canvas user added](extras/onboarding6.png)
+
+### 3. Send a sliced project to your setup from the buttom on the bottom right
+![Canvas user added](extras/onboarding7.png)
 
 ## Authors
-
 [Mosaic Manufacturing Ltd.](https://www.mosaicmfg.com/)
 
 ## License
-
 This project is licensed under Creative Commons Public Licenses - see the [LICENSE](https://gitlab.com/mosaic-mfg/canvas-plugin/blob/master/LICENSE) file for more details.
