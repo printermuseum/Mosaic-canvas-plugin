@@ -37,7 +37,7 @@ DEFAULT_YAML = (
                 'cleanSession': False,
             },
             'publish': {
-                'topicPrefix': 'canvas',
+                'topicPrefix': 'canvas-development',
                 'originName': 'simcoe',
             },
             'topics': {
