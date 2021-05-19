@@ -230,10 +230,10 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 self.canvas.changeImportantUpdateSettings(payload["condition"])
             elif command == "resetCanvasData":
                 self.logger.info(getLog('resetting canvas data'))
-                path = root_ca_path = os.path.expanduser('~') + "/.mosaicdata/canvas-hub-data.yml"
+                path = os.path.join(os.path.expanduser('~'), '.mosaicdata', 'canvas-hub-data.yml')
                 if os.path.isfile(path):
                     self.logger.info(getLog('found canvas hub data file'))
-                    call(["sudo rm -rf %s" % path], shell=True)
+                    os.remove(path)
                     self.logger.info(getLog('canvas hub data file deleted'))
                     self.canvas.updateUI({"command": "resetCanvasData", "data": 'true'})
                 else:
