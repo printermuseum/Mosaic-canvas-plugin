@@ -6,7 +6,7 @@ This OctoPrint plugin enables connection and communication between OctoPrint and
 
 On your OctoPrint server, manually install this plugin via the Plugin Manager using the following URL:
 
-`https://gitlab.com/mosaic-mfg/canvas-plugin/-/archive/3.0.1/canvas-plugin-3.0.1.zip`
+`https://gitlab.com/mosaic-mfg/canvas-plugin/-/archive/3.0.2/canvas-plugin-3.0.2.zip`
 
 ## Functionalities
 
