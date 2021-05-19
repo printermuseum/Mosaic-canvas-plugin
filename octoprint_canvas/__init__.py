@@ -125,7 +125,6 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 self.init_canvas()
         return
 
-
     def init_canvas(self):
         self.canvas = Canvas.Canvas(self)
         self.canvas.checkForRuamelVersion()

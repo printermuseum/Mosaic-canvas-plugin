@@ -229,7 +229,6 @@ class Canvas:
                     self.logger.error(getLog('request exception: ' + str(e)))
 
     def syncHostname(self):
-
         self.logger.info(getLog('check for hostname'))
         try:
             if "canvas-hub" in self.get_hub_yaml() and "device" in self.get_hub_yaml()["canvas-hub"]:
