@@ -53,7 +53,7 @@ const CanvasAlerts = {
       html: `Visit <a href="https://dev.canvas3d.co/connect?code=${activationCode}" target="_blank">Canvas Dev</a> to link your account`
     });
   },
-  resetCanvasData: activationCode => {
+  resetCanvasData: data => {
     return swal({
       type: "success",
       title: `Canvas data reset successfully`,
