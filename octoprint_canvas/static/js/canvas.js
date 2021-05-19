@@ -140,6 +140,18 @@ function CanvasViewModel(parameters) {
     })
   };
 
+  $('.reset-canvas-data-button').on('click', () => {
+    console.log('ready to reset canvas data');
+    const payload = {
+      command: "resetCanvasData",
+      data: {
+      },
+    };
+    self.ajaxRequest(payload).then((res) => {
+      CanvasAlerts.resetCanvasData();
+    })
+  });
+
   self.showUnlinkModal = () => {
     $("body").on("click", (event) => {
       if (event.target.classList.contains('unlink-confirm-btn')) {

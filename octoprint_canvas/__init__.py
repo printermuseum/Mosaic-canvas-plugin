@@ -19,6 +19,7 @@ import sys
 import octoprint.server
 import threading
 import subprocess
+from subprocess import call
 
 try:
     from ruamel.yaml import YAML
@@ -212,7 +213,8 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
         return dict(
             addUser=["data"],
             unlinkUser=["data"],
-            changeImportantUpdateSettings=["condition"]
+            changeImportantUpdateSettings=["condition"],
+            resetCanvasData=["data"]
         )
 
     # SIMPLEAPIPLUGIN POST, to handle commands listed in get_api_commands
@@ -226,6 +228,18 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
                 self.canvas.unlinkUser()
             elif command == "changeImportantUpdateSettings":
                 self.canvas.changeImportantUpdateSettings(payload["condition"])
+            elif command == "resetCanvasData":
+                self.logger.info(getLog('resetting canvas data'))
+                path = os.path.join(os.path.expanduser('~'), '.mosaicdata', 'canvas-hub-data.yml')
+                if os.path.isfile(path):
+                    self.logger.info(getLog('found canvas hub data file'))
+                    os.remove(path)
+                    self.logger.info(getLog('canvas hub data file deleted'))
+                    self.canvas.updateUI({"command": "resetCanvasData", "data": 'true'})
+                else:
+                    self.logger.info(getLog('canvas hub data file not found'))
+                    self.canvas.updateUI({"command": "resetCanvasData", "data": 'false'})
+                pass
             response = "POST request (%s) successful" % command
             return flask.jsonify(response=response, status=constants.API_SUCCESS), constants.API_SUCCESS
         except Exception as e:

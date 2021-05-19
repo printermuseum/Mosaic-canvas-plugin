@@ -53,6 +53,13 @@ const CanvasAlerts = {
       html: `Visit <a href="https://dev.canvas3d.co/connect?code=${activationCode}" target="_blank">Canvas Dev</a> to link your account`
     });
   },
+  resetCanvasData: data => {
+    return swal({
+      type: "success",
+      title: `Canvas data reset successfully`,
+      html: `Your Canvas data was reset successfully. Please restart OctoPrint now.`
+    });
+  },
   unlinkUser: () => {
     return swal({
       type: "info",
