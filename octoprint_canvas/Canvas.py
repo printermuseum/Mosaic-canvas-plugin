@@ -229,35 +229,38 @@ class Canvas:
                     self.logger.error(getLog('request exception: ' + str(e)))
 
     def syncHostname(self):
+
         self.logger.info(getLog('check for hostname'))
-        if "canvas-hub" in self.get_hub_yaml() and "device" in self.get_hub_yaml()["canvas-hub"]:
-            device = self.get_hub_yaml()["canvas-hub"]["device"]
-            if "hostname" in device:
-                if not self.accessTokenValid():
-                    self.get_hub_yaml()["canvas-hub"]["accessToken"] = self.getNewAccessToken()
-                    self.save_hub_yaml()
-                hostname = self._getHostname();
-                self.logger.info(getLog('hostname: ' + str(hostname)))
-                if hostname is not None and hostname != self.get_hub_yaml()["canvas-hub"][
-                    'device']['hostname']:
-                    self.logger.info(getLog('hostname mismatch'))
-                    self.get_hub_yaml()["canvas-hub"]['device']['hostname'] = hostname;
-                    self.save_hub_yaml()
-                    url = "https://" + BASE_URL_API + "devices/" + device["id"]
-                    headers = {
-                        "content-type": "application/json",
-                        "Authorization": "Bearer " + self.get_hub_yaml()["canvas-hub"]["accessToken"]
-                    }
-                    try:
-                        self.logger.debug(getLog("updating hostname"))
-                        payload = {"hostname": hostname}
-                        response = requests.post(url, headers=headers, json=payload)
-                        if response.status_code >= 200 and response.status_code < 300:
-                            self.logger.debug(getLog("successfully updated hostname"))
-                        else:
-                            self.logger.error(getLog("error updating hostname"))
-                    except requests.exceptions.RequestException as e:
-                        self.logger.error(getLog('request exception: ' + str(e)))
+        try:
+            if "canvas-hub" in self.get_hub_yaml() and "device" in self.get_hub_yaml()["canvas-hub"]:
+                device = self.get_hub_yaml()["canvas-hub"]["device"]
+                if "hostname" in device:
+                    if not self.accessTokenValid():
+                        self.get_hub_yaml()["canvas-hub"]["accessToken"] = self.getNewAccessToken()
+                        self.save_hub_yaml()
+                    hostname = self._getHostname();
+                    self.logger.info(getLog('hostname: ' + str(hostname)))
+                    if hostname != self.get_hub_yaml()["canvas-hub"]['device']['hostname']:
+                        self.logger.info(getLog('hostname mismatch'))
+                        self.get_hub_yaml()["canvas-hub"]['device']['hostname'] = hostname;
+                        self.save_hub_yaml()
+                        url = "https://" + BASE_URL_API + "devices/" + device["id"]
+                        headers = {
+                            "content-type": "application/json",
+                            "Authorization": "Bearer " + self.get_hub_yaml()["canvas-hub"]["accessToken"]
+                        }
+                        try:
+                            self.logger.debug(getLog("updating hostname"))
+                            payload = {"hostname": hostname}
+                            response = requests.post(url, headers=headers, json=payload)
+                            if response.status_code >= 200 and response.status_code < 300:
+                                self.logger.debug(getLog("successfully updated hostname"))
+                            else:
+                                self.logger.error(getLog("error updating hostname"))
+                        except requests.exceptions.RequestException as e:
+                            self.logger.error(getLog('request exception: ' + str(e)))
+        except Exception as e:
+            self.logger.error(getLog('Failed to sync hostname: ' + str(e)))
 
     def updateUsersOnUI(self):
         self.logger.info(getLog('updating usernames in UI'))
