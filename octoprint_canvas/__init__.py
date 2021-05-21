@@ -231,17 +231,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             elif command == "changeImportantUpdateSettings":
                 self.canvas.changeImportantUpdateSettings(payload["condition"])
             elif command == "resetCanvasData":
-                self.logger.info(getLog('resetting canvas data'))
-                path = os.path.join(os.path.expanduser('~'), '.mosaicdata', 'canvas-hub-data.yml')
-                if os.path.isfile(path):
-                    self.logger.info(getLog('found canvas hub data file'))
-                    os.remove(path)
-                    self.logger.info(getLog('canvas hub data file deleted'))
-                    self.canvas.updateUI({"command": "resetCanvasData", "data": 'true'})
-                else:
-                    self.logger.info(getLog('canvas hub data file not found'))
-                    self.canvas.updateUI({"command": "resetCanvasData", "data": 'false'})
-                pass
+                self.canvas.resetCanvasData()
             response = "POST request (%s) successful" % command
             return flask.jsonify(response=response, status=constants.API_SUCCESS), constants.API_SUCCESS
         except Exception as e:
