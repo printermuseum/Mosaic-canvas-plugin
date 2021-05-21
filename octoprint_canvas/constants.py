@@ -22,7 +22,7 @@ DEFAULT_YAML = (
         'versions': {
             'turquoise': '1.0.0',
             'global': '0.1.0',
-            'canvas-plugin': '3.0.2',
+            'canvas-plugin': '3.0.3',
             'palette-plugin': '0.2.0',
             'data-version': '0.0.1'
         },
