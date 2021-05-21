@@ -21,11 +21,13 @@ except ImportError:
 yaml = YAML(typ="safe")
 yaml.default_flow_style = False
 
+# todo: fix how we compose env_path
 env_path = os.path.abspath(".") + "/.env"
 if os.path.abspath(".") is "/":
     env_path = "/home/pi/.env"
 load_dotenv(env_path)
-BASE_URL_API = os.getenv("DEV_BASE_URL_API", "api-dev.canvas3d.co/")
+CANVAS_API_URL = os.getenv("CANVAS_API_URL", "api.canvas3d.io/")
+CANVAS_FE_URL = os.getenv("CANVAS_FE_URL", "canvas3d.io")
 def getLog(msg, module='canvas'):
     return '{ "msg": "' + msg + '", "module": "' + module +'" }'
 
@@ -113,7 +115,7 @@ class Canvas:
             if self.isHubS:
                 payload["model"] = "mosaic-s"
             self.logger.debug(getLog("Generating url"))
-            url = "https://" + BASE_URL_API + "devices"
+            url = "https://" + CANVAS_API_URL + "devices"
             try:
                 response = requests.put(url, json=payload)
                 response_body = response.json()
@@ -175,7 +177,7 @@ class Canvas:
     def _getDevice(self):
         device = self.get_hub_yaml()["canvas-hub"]["device"]
         if "id" in device:
-            url = "https://" + BASE_URL_API + "devices/" + device["id"]
+            url = "https://" + CANVAS_API_URL + "devices/" + device["id"]
             headers = {
                 "content-type": "application/json",
                 "Authorization": "Bearer " + self.get_hub_yaml()["canvas-hub"]["accessToken"]
@@ -200,7 +202,7 @@ class Canvas:
                 if not self.accessTokenValid():
                     self.get_hub_yaml()["canvas-hub"]["accessToken"] = self.getNewAccessToken()
                     self.save_hub_yaml()
-                url = "https://" + BASE_URL_API + "devices/" + device["id"] + "/link"
+                url = "https://" + CANVAS_API_URL + "devices/" + device["id"] + "/link"
                 headers = {
                     "content-type": "application/json",
                     "Authorization": "Bearer " + self.get_hub_yaml()["canvas-hub"]["accessToken"]
@@ -243,7 +245,7 @@ class Canvas:
                         self.logger.info(getLog('hostname mismatch'))
                         self.get_hub_yaml()["canvas-hub"]['device']['hostname'] = hostname;
                         self.save_hub_yaml()
-                        url = "https://" + BASE_URL_API + "devices/" + device["id"]
+                        url = "https://" + CANVAS_API_URL + "devices/" + device["id"]
                         headers = {
                             "content-type": "application/json",
                             "Authorization": "Bearer " + self.get_hub_yaml()["canvas-hub"]["accessToken"]
@@ -439,7 +441,7 @@ class Canvas:
                 if not self.accessTokenValid():
                     self.get_hub_yaml()["canvas-hub"]["accessToken"] = self.getNewAccessToken()
                     self.save_hub_yaml()
-                url = "https://" + BASE_URL_API + "devices/" + self.get_hub_yaml()["canvas-hub"]["device"]["id"] + \
+                url = "https://" + CANVAS_API_URL + "devices/" + self.get_hub_yaml()["canvas-hub"]["device"]["id"] + \
                       "/link"
                 access_token = self.get_hub_yaml()["canvas-hub"]["accessToken"]
                 headers = {"Authorization": "Bearer %s" % access_token}
@@ -492,7 +494,7 @@ class Canvas:
         if not self.accessTokenValid():
             self.get_hub_yaml()["canvas-hub"]["accessToken"] = self.getNewAccessToken()
             self.save_hub_yaml()
-        url = "https://" + BASE_URL_API + "devices/" + self.get_hub_yaml()["canvas-hub"]["device"]["id"] + \
+        url = "https://" + CANVAS_API_URL + "devices/" + self.get_hub_yaml()["canvas-hub"]["device"]["id"] + \
               "/activation-code"
         access_token = self.get_hub_yaml()["canvas-hub"]["accessToken"]
         headers = {"Authorization": "Bearer %s" % access_token}
@@ -511,7 +513,7 @@ class Canvas:
 
     def getNewAccessToken(self):
         self.logger.debug(getLog('getting new access token'))
-        url = "https://" + BASE_URL_API + "devices/" + self.get_hub_yaml()["canvas-hub"]["device"]["id"] + "/token"
+        url = "https://" + CANVAS_API_URL + "devices/" + self.get_hub_yaml()["canvas-hub"]["device"]["id"] + "/token"
         payload = {"token": self.get_hub_yaml()["canvas-hub"]["refreshToken"]}
         try:
             response = requests.post(url, json=payload)
@@ -526,7 +528,7 @@ class Canvas:
         public_string = "b" + self._readFile(self.public_path)
         if 'accessToken' in self.get_hub_yaml()["canvas-hub"]:
             decoded = jwt.decode(str(self.get_hub_yaml()["canvas-hub"]['accessToken']),
-                                 public_string, algorithms=["RS256"], audience=["dev.canvas3d.co"],
+                                 public_string, algorithms=["RS256"], audience=[CANVAS_FE_URL],
                                  options={"verify_signature": False})
             if time.time() > decoded['exp']:
                 return False

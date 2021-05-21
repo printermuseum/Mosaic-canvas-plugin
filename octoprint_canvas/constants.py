@@ -1,3 +1,7 @@
+import os
+
+TOPIC_PREFIX = os.getenv("TOPIC_PREFIX", "canvas")
+
 # API HTTP STATUS CODES
 API_SUCCESS = 200
 API_FAILURE = 500
@@ -37,7 +41,7 @@ DEFAULT_YAML = (
                 'cleanSession': False,
             },
             'publish': {
-                'topicPrefix': 'canvas-development',
+                'topicPrefix': TOPIC_PREFIX,
                 'originName': 'simcoe',
             },
             'topics': {
