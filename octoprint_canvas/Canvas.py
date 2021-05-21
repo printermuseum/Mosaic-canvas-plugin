@@ -347,29 +347,6 @@ class Canvas:
             self.logger.error(getLog("Unable to get hostname"))
             return None
 
-    def _updateHostname(self, new_hostname):
-        self.logger.debug(getLog("Updating Hostname: " + new_hostname))
-        hub_id = self.get_hub_yaml()["canvas-hub"]["id"]
-        url = "https://" + BASE_URL_API + "hubs/" + hub_id
-        headers = self._getAuthorizationHeader()
-        payload = {"hostname": new_hostname}
-        try:
-            response = requests.post(url, json=payload, headers=headers)
-            response_body = response.json()
-            if response.status_code >= 400:
-                self.logger.error(getLog('error getting response'))
-            else:
-                if new_hostname:
-                    self.logger.debug(getLog("Hostname updated: %s" % new_hostname))
-                    self.get_hub_yaml()["canvas-hub"]["hostname"] = new_hostname
-                    self.save_hub_yaml()
-                else:
-                    self.logger.debug(getLog("Deleting hostname"))
-                    del self.get_hub_yaml()["canvas-hub"]["hostname"]
-                    self.save_hub_yaml()
-        except requests.exceptions.RequestException as e:
-            self.logger.error(getLog(e))
-
     ##############
     # PUBLIC
     ##############
