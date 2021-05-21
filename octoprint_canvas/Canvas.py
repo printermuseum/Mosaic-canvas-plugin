@@ -25,7 +25,7 @@ env_path = os.path.abspath(".") + "/.env"
 if os.path.abspath(".") is "/":
     env_path = "/home/pi/.env"
 load_dotenv(env_path)
-BASE_URL_API = os.getenv("DEV_BASE_URL_API", "api-dev.canvas3d.co/")
+BASE_URL_API = os.getenv("DEV_BASE_URL_API", "api.canvas3d.io/")
 def getLog(msg, module='canvas'):
     return '{ "msg": "' + msg + '", "module": "' + module +'" }'
 
