@@ -547,6 +547,13 @@ class Canvas:
     def accessTokenValid(self):
         self.logger.info(getLog('access token valid'))
         public_string = "b" + self._readFile(self.public_path)
-        return False
+        if 'accessToken' in self.get_hub_yaml()["canvas-hub"]:
+            decoded = jwt.decode(str(self.get_hub_yaml()["canvas-hub"]['accessToken']),
+                                 public_string, algorithms=["RS256"], audience=["dev.canvas3d.co"],
+                                 options={"verify_signature": False})
+            if time.time() > decoded['exp']:
+                return False
+            else:
+                return True
 
 
