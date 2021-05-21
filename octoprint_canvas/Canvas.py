@@ -570,7 +570,7 @@ class Canvas:
                         if response.status_code >= 200 and response.status_code < 300:
                             self.logger.debug(getLog("successfully deleted device"))
                         else:
-                            self.logger.error(getLog("error updating hostname"))
+                            self.logger.error(getLog("error deleting device"))
                     except requests.exceptions.RequestException as e:
                         self.logger.error(getLog('request exception: ' + str(e)))
             path = os.path.join(os.path.expanduser('~'), '.mosaicdata', 'canvas-hub-data.yml')
@@ -583,6 +583,6 @@ class Canvas:
                 self.logger.info(getLog('canvas hub data file not found'))
                 self.canvas.updateUI({"command": "resetCanvasData", "data": 'false'})
         except Exception as e:
-            self.logger.error(getLog('Failed to sync hostname: ' + str(e)))
+            self.logger.error(getLog('Failed to delete device: ' + str(e)))
 
 
