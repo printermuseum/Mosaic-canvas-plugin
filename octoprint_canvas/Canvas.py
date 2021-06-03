@@ -14,6 +14,7 @@ from future.utils import listvalues, lmap  # for Python 2 & 3
 from . import constants
 from . import PaletteComm
 import jwt
+
 try:
     from ruamel.yaml import YAML
 except ImportError:
@@ -21,13 +22,13 @@ except ImportError:
 yaml = YAML(typ="safe")
 yaml.default_flow_style = False
 
-# todo: fix how we compose env_path
-env_path = os.path.abspath(".") + "/.env"
-if os.path.abspath(".") is "/":
-    env_path = "/home/pi/.env"
+
+basepath = os.path.dirname(os.path.dirname( __file__) )
+env_path = os.path.join(basepath, ".env")
 load_dotenv(env_path)
 CANVAS_API_URL = os.getenv("CANVAS_API_URL", "api.canvas3d.io/")
 CANVAS_FE_URL = os.getenv("CANVAS_FE_URL", "canvas3d.io")
+
 def getLog(msg, module='canvas'):
     return '{ "msg": "' + msg + '", "module": "' + module +'" }'
 

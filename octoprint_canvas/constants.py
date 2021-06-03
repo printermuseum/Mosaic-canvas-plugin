@@ -1,5 +1,9 @@
 import os
+from dotenv import load_dotenv
 
+basepath = os.path.dirname(os.path.dirname( __file__) )
+env_path = os.path.join(basepath, ".env")
+load_dotenv(env_path)
 TOPIC_PREFIX = os.getenv("TOPIC_PREFIX", "canvas")
 
 # API HTTP STATUS CODES
