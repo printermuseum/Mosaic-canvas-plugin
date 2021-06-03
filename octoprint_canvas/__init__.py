@@ -91,23 +91,26 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
 
     # STARTUPPLUGIN
     def on_after_startup(self):
-        mosaic_log = os.path.join(self._settings.getBaseFolder('logs'), 'mosaic.log')
-        self.logger = self._setup_logger("canvas", mosaic_log)
-        self.logger.info(getLog('---------- Starting Canvas Plugin ----------'))
-        system = platform.system()
-        if system == 'Linux':
-            self.logger.critical(getLog(str(platform.system()) + ' - ' + str(
-                platform.linux_distribution())))
-        elif system == 'Windows':
-            self.logger.critical(getLog(str(platform.system()) + ' - ' + str(platform.version())))
-        self.logger.critical(getLog('Python - ' + sys.version))
-        self.logger.critical(getLog('OctoPrint: ' + str(octoprint.server.VERSION)))
-        self.errors = CanvasErrors.CanvasErrors(self)
-        self.logger.debug('ping google: ' + str(ping('google.com')))
-        if ping('google.com') and not self.initialized:
-            self.init_canvas()
-        else:
-            self._startConnectionThread()
+            mosaic_log = os.path.join(self._settings.getBaseFolder('logs'), 'mosaic.log')
+            self.logger = self._setup_logger("canvas", mosaic_log)
+            self.logger.info(getLog('---------- Starting Canvas Plugin ----------'))
+            system = platform.system()
+            try:
+                if system == 'Linux':
+                    self.logger.critical(getLog(str(platform.system()) + ' - ' + str(
+                        platform.linux_distribution())))
+                elif system == 'Windows':
+                    self.logger.critical(getLog(str(platform.system()) + ' - ' + str(platform.version())))
+            except Exception as e:
+                self.logger.error(getLog('Error on after startup: ', str(e)))
+            self.logger.critical(getLog('Python - ' + sys.version))
+            self.logger.critical(getLog('OctoPrint: ' + str(octoprint.server.VERSION)))
+            self.errors = CanvasErrors.CanvasErrors(self)
+            self.logger.debug('ping google: ' + str(ping('google.com')))
+            if ping('google.com') and not self.initialized:
+                self.init_canvas()
+            else:
+                self._startConnectionThread()
 
     def _startConnectionThread(self):
         self.logger.debug(getLog('starting connection thread'))
@@ -228,17 +231,7 @@ class CanvasPlugin(octoprint.plugin.TemplatePlugin,
             elif command == "changeImportantUpdateSettings":
                 self.canvas.changeImportantUpdateSettings(payload["condition"])
             elif command == "resetCanvasData":
-                self.logger.info(getLog('resetting canvas data'))
-                path = os.path.join(os.path.expanduser('~'), '.mosaicdata', 'canvas-hub-data.yml')
-                if os.path.isfile(path):
-                    self.logger.info(getLog('found canvas hub data file'))
-                    os.remove(path)
-                    self.logger.info(getLog('canvas hub data file deleted'))
-                    self.canvas.updateUI({"command": "resetCanvasData", "data": 'true'})
-                else:
-                    self.logger.info(getLog('canvas hub data file not found'))
-                    self.canvas.updateUI({"command": "resetCanvasData", "data": 'false'})
-                pass
+                self.canvas.resetCanvasData()
             response = "POST request (%s) successful" % command
             return flask.jsonify(response=response, status=constants.API_SUCCESS), constants.API_SUCCESS
         except Exception as e:

@@ -549,4 +549,40 @@ class Canvas:
         public_string = "b" + self._readFile(self.public_path)
         return False
 
+    def resetCanvasData(self):
+        self.logger.info(getLog('resetting canvas data'))
+        try:
+            if "canvas-hub" in self.get_hub_yaml() and "device" in self.get_hub_yaml()["canvas-hub"]:
+                device = self.get_hub_yaml()["canvas-hub"]["device"]
+                if "id" in device:
+                    if not self.accessTokenValid():
+                        self.get_hub_yaml()["canvas-hub"]["accessToken"] = self.getNewAccessToken()
+                        self.save_hub_yaml()
+                    url = "https://" + BASE_URL_API + "devices/" + device["id"]
+                    headers = {
+                        "content-type": "application/json",
+                        "Authorization": "Bearer " + self.get_hub_yaml()["canvas-hub"]["accessToken"]
+                    }
+                    try:
+                        self.logger.debug(getLog("deleting device"))
+                        payload = {"id": device['id']}
+                        response = requests.delete(url, headers=headers, json=payload)
+                        if response.status_code >= 200 and response.status_code < 300:
+                            self.logger.debug(getLog("successfully deleted device"))
+                        else:
+                            self.logger.error(getLog("error deleting device"))
+                    except requests.exceptions.RequestException as e:
+                        self.logger.error(getLog('request exception: ' + str(e)))
+            path = os.path.join(os.path.expanduser('~'), '.mosaicdata', 'canvas-hub-data.yml')
+            if os.path.isfile(path):
+                self.logger.info(getLog('found canvas hub data file'))
+                os.remove(path)
+                self.logger.info(getLog('canvas hub data file deleted'))
+                self.canvas.updateUI({"command": "resetCanvasData", "data": 'true'})
+            else:
+                self.logger.info(getLog('canvas hub data file not found'))
+                self.canvas.updateUI({"command": "resetCanvasData", "data": 'false'})
+        except Exception as e:
+            self.logger.error(getLog('Failed to delete device: ' + str(e)))
+
 
